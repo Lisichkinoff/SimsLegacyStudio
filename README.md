@@ -1,61 +1,71 @@
 # Sims Legacy Studio
 
-Локальный редактор семейных деревьев для The Sims 4. Скачайте `SimsLegacyStudio.exe` из [GitHub Releases](https://github.com/Lisichkinoff/SimsLegacyStudio/releases/latest) и запустите его в Windows 10 или 11 из папки, в которую у вас есть право записи. При первом запуске откроется демонстрационная семья. Пустое дерево создаётся в разделе **Мои династии → Новая династия**.
+[Русская версия](README.ru.md)
 
-- Щёлкните по симу и откройте **Связи**. Выберите тип связи, найдите нужную карточку по имени или создайте новую. Для братьев и сестёр можно указать связь напрямую. Статус «Бывший партнёр» отмечается разбитым сердцем на древе и отображается в карточках обоих симов.
-- В разделе **Древо животных** можно вручную добавить карточки питомцев, указать их родственников и связать их с хозяевами. Нажмите на маленький портрет рядом с симом, чтобы открыть питомца на его древе.
-- В **Оформлении** доступны три вида портретов, палитра фона, своё фоновое изображение, цвет линий, сетка и подписи.
-- Изменения сохраняются в `%LOCALAPPDATA%\SimsLegacyStudio\library.json`. Для переноса на другой компьютер сохраните файл `.simslegacy` через **Экспорт**. Файлы других игроков открываются в разделе **Мои династии**. Дерево также можно сохранить как PNG.
+Sims Legacy Studio is a Windows family tree editor for The Sims 4. Build a legacy across generations, keep a family chronicle, and import Sims and their relationships from your saves. The app stores your library locally. The current interface is in Russian, so this guide includes the Russian labels you’ll see on screen.
 
-## Импорт из сохранения
+## Getting started
 
-1. Сохраните игру в The Sims 4. В редакторе нажмите **Из игры** и выберите `Slot_*.save` из папки `Документы\Electronic Arts\The Sims 4\saves`.
-2. Выберите семью и укажите, нужны ли её родственники из других семей.
-3. Отметьте нужных симов. Редактор перенесёт имена, возрастные стадии, распознанные черты характера и семейные связи в новую или открытую династию.
+1. On Windows 10 or 11, download `SimsLegacyStudio.exe` and run it from a folder you can write to. [Download the latest release](https://github.com/Lisichkinoff/SimsLegacyStudio/releases/latest)
+2. Explore the demo family, or start an empty tree under **My Legacies** (`Мои династии`) → **New Legacy** (`Новая династия`).
+3. Select a Sim and open **Relationships** (`Связи`). Choose a relationship type, then find an existing profile by name or create a new one. You can add sibling relationships directly. Former partners appear with a broken-heart icon on the tree and are listed on both profiles.
 
-Редактор читает сохранение локально. Портреты можно добавить в карточках симов. Для предка, чьё имя отсутствует в данных дерева, отображается «Неизвестный предок».
+Open **Pet Family Tree** (`Древо животных`) to add pets manually, record their relatives, and link them to their owners. Select a small pet portrait next to a Sim to jump to that pet’s profile on its tree.
 
-## Хроника семьи
+In **Appearance** (`Оформление`), choose a portrait layout, background color or image, connector color, and whether to show the grid and labels. Switch between light and dark modes under **Settings** (`Настройки`) → **App Theme** (`Тема приложения`).
 
-Откройте **Хроника семьи → Добавить событие** в нужной династии. Укажите название и тип события. При желании добавьте дату, номер поколения, описание, скриншот и отметьте участников. События идут от новых к старым, а записи без даты находятся внизу. Хроника со скриншотами входит в экспорт `.simslegacy`.
+## Import from a Sims 4 save
 
-## Резервные копии и восстановление
+1. Save your game in The Sims 4. In Sims Legacy Studio, select **From Game** (`Из игры`) and open a `Slot_*.save` file from `Documents\Electronic Arts\The Sims 4\saves`.
+2. Choose a household and decide whether to include its relatives from other households.
+3. Select the Sims you want to import into a new or existing legacy. The app reads names, life stages, recognized traits, and family relationships from the save.
 
-- В разделе **Мои династии → Резервные копии** можно создать ручную копию всей библиотеки, сохранить её в отдельный файл или восстановить библиотеку из выбранной копии. Перед восстановлением приложение сохраняет текущую библиотеку.
-- Автоматические копии находятся в `%LOCALAPPDATA%\SimsLegacyStudio\backups`. Приложение хранит до семи ежедневных копий, а также до десяти копий перед ручными импортами, удалениями династий и восстановлениями. Ручные копии сохраняются без срока.
-- Через **Резервные копии → Удалённые карточки** можно вернуть отдельного сима или питомца с фотографиями и связями. Связь между двумя удалёнными карточками вернётся после восстановления обеих, если она совместима с текущим древом.
-- Если файл библиотеки пропал или повреждён, при запуске приложение предложит восстановиться из последней доступной копии.
+The app reads the save locally. You can add portraits to Sim profiles manually. Ancestors whose names are missing appear as **Unknown Ancestor** (`Неизвестный предок`).
 
-## Автоимпорт симов
+### Automatically add new Sims
 
-По умолчанию автоимпорт выключен. В **Настройках** отметьте **Автоматически добавлять новых симов** и сохраните настройку. Выберите основной файл `Slot_*.save`, семью в игре и династию в приложении. Если хотите следить также за родственниками из других семей, включите соответствующий флажок. При использовании «Сохранить как» на новый слот выберите новый файл в настройках.
+Auto-import is off by default. In **Settings** (`Настройки`), enable **Automatically add new Sims** (`Автоматически добавлять новых симов`). Choose the main `Slot_*.save` file, the in-game household, and the destination legacy. You can include relatives from other households. If you use **Save As** to create a new slot, select the new file in Settings.
 
-Открытое приложение проверяет выбранный файл после сохранения игры. Для нового сима заполняются имя, возрастная стадия, известные черты, название пользовательской карьеры и статус смерти, если эти данные прочитаны из сохранения. Появляются также распознанные родственные связи с новыми симами. Остальные сведения и фотографии можно добавить вручную. Правки существующих карточек сохраняются, а отключение автоимпорта оставляет добавленные карточки в династии.
+While the app is open, it checks the selected file after you save the game. Depending on the data available, it adds names, life stages, recognized traits, custom career names, death status, and relationships involving the new Sims. Edits to existing profiles are preserved, and imported profiles stay in the legacy if you turn auto-import off.
 
-## Тема приложения
+### Import from MC Command Center (MCCC)
 
-Переключите светлую или тёмную тему в **Настройки → Тема приложения**. Выбранная тема сохраняется после перезапуска. В тёмной теме светлые фоны древа затемняются с сохранением оттенка. Их исходный цвет и фоновое изображение настраиваются в разделе **Оформление**.
+In Sims Legacy Studio, open **Import** (`Импорт`) → **MCCC Reports and GEDCOM** (`Отчёты MCCC и GEDCOM`). Select one or more files, then choose the Sims to import.
 
-## Импорт MCCC
+- **Names and traits.** In-game, open **MC Command Center → Sim Commands → Logging Commands → Log Sim Details**. Enable **Traits** and select **Create Detail Log**. Import the `MCCC_SimDetails_*.log` file from the mod folder. [Example of creating a detail log](https://www.patreon.com/egwarhammer/posts/mcccs-sim-detail-23680640)
+- **Sims on the current lot.** Enter `get_pop s m lot` in the in-game console and import the resulting `MCCC_GetPop_*.log` file. [MCCC command reference](https://deaderpool-mccc.com/mccomandcenter.html)
+- **Family relationships.** Install the **MC Gedcom** module, then enter `gedcom FirstName LastName` in the in-game console, using your Sim’s name. Import the resulting `.ged` file from the mod folder. [MC Gedcom documentation](https://deaderpool-mccc.com/mcgedcom.html)
 
-В приложении нажмите **Импорт → Отчёты MCCC и GEDCOM**, выберите один или несколько файлов и отметьте нужных симов перед импортом.
+## Family chronicle
 
-1. Для имени и черт сима в игре откройте **MC Command Center → Sim Commands → Logging Commands → Log Sim Details**. Включите **Traits** и нажмите **Create Detail Log**. Созданный `MCCC_SimDetails_*.log` находится в папке мода. [Пример создания отчёта](https://www.patreon.com/egwarhammer/posts/mcccs-sim-detail-23680640)
-2. Для списка симов на текущем участке откройте консоль игры и введите `get_pop s m lot`. Импортируйте созданный отчёт `MCCC_GetPop_*.log`. [Команда get_pop](https://deaderpool-mccc.com/mccomandcenter.html)
-3. Для родственных связей установите модуль **MC Gedcom** и введите `gedcom Имя Фамилия` в консоли игры. Импортируйте созданный `.ged` из папки мода. [Документация MC Gedcom](https://deaderpool-mccc.com/mcgedcom.html)
+Open **Family Chronicle** (`Хроника семьи`) → **Add Event** (`Добавить событие`) in the legacy you want to record. Give the event a title and select a type. You can also enter a date (`DD.MM.YYYY`), generation number, and description, attach a screenshot, and select the Sims or pets involved. Events appear newest first, with undated entries at the bottom. The chronicle and its screenshots are included in `.simslegacy` exports.
 
-## Сборка
+## Save, share, and restore
 
-В рабочей папке запустите `.\build.ps1` в PowerShell. Скрипт использует компилятор .NET Framework из Windows. Портреты и значок встраиваются в EXE.
+- **Share a legacy.** Use **Export** (`Экспорт`) to save a `.simslegacy` project or a PNG image of the tree. Open shared project files from **My Legacies** (`Мои династии`).
+- **Back up the entire library.** Open **My Legacies** (`Мои династии`) → **Backups** (`Резервные копии`) to create a manual backup, save a separate backup file, or restore from a copy. The app backs up the current library before restoring another copy.
+- **Restore a deleted Sim or pet.** Under **Backups** (`Резервные копии`) → **Deleted Profiles** (`Удалённые карточки`), restore an individual profile with its photos and any relationships that still fit the current tree. A relationship between two deleted profiles can return once you restore both.
+- **Recover a missing or damaged library.** At startup, the app offers to restore the most recent usable local backup if it cannot find or open the library file.
 
-## Обновления
+The library is stored in `%LOCALAPPDATA%\SimsLegacyStudio\library.json`. Automatic backups are stored in `%LOCALAPPDATA%\SimsLegacyStudio\backups`. The app keeps up to seven daily copies and up to ten copies made before manual imports, legacy deletions, or restores. Manual backups are kept indefinitely.
 
-Начиная с версии 1.6.0 приложение скачивает обновления напрямую из публичного [GitHub Releases](https://github.com/Lisichkinoff/SimsLegacyStudio/releases/latest). Для перехода со старой версии скачайте актуальный EXE один раз.
+## Updates
 
-Приложение проверяет новую версию при запуске. Ручная проверка доступна в меню **Обновления**. После подтверждения приложение скачивает EXE, проверяет его версию и контрольную сумму SHA-256, сохраняет изменения и перезапускается. Библиотека династий хранится отдельно от EXE.
+The app checks for updates at startup. To check manually, open **Updates** (`Обновления`) → **Check for Updates** (`Проверить обновления`). Starting with version 1.6.0, the app downloads updates directly from the public GitHub releases. After you confirm, it downloads the EXE, verifies its version and SHA-256 checksum, saves your changes, and restarts. Your library is stored separately from the executable.
 
-Чтобы выпустить новую версию, измените номер в `VERSION`, отправьте коммит в GitHub, затем отправьте соответствующий тег (например, `v1.6.1`). GitHub Actions соберёт EXE и опубликует его в GitHub Releases. Для уже загруженного тега сборку можно запустить вручную в **Actions → Publish Windows release**.
+If you’re using a version earlier than 1.6.0, download the current EXE once to switch to the current updater. [GitHub Releases](https://github.com/Lisichkinoff/SimsLegacyStudio/releases/latest)
 
-Портреты демонстрационной семьи находятся в `assets/portrait-0.jpg` — `assets/portrait-8.jpg`. Они созданы встроенным ImageGen по запросу на сетку 3 × 3 из девяти стилизованных 3D-портретов вымышленных персонажей в духе редактора The Sims, от детей до пожилых, с мягким светом и однотонными пастельными фонами.
+## Build from source
 
-Ссылки на описание формата сохранений: [схема LlamaLogic](https://github.com/Llama-Logic/LlamaLogic/blob/main/LlamaLogic.Protobuf/Protos/FileSerialization.proto), [семейные связи в обновлении EA](https://forums.ea.com/blog/the-sims-game-info-hub-en/the-sims-4-code-changes-for-modders---feb-3rd-base-game-update/13120743), [поля родства](https://github.com/imananana/MySaveFile/blob/main/src/lib/parser/genealogy.ts) и [идентификаторы черт](https://github.com/imananana/MySaveFile/blob/main/src/data/stockTraits.ts).
+Run `.\build.ps1` from the repository folder in PowerShell. The script uses the .NET Framework compiler included with Windows and embeds the demo portraits and app icon in the executable.
+
+To publish a release, update `VERSION`, push the commit, and push the matching tag, such as `v1.7.0`. GitHub Actions builds the EXE and attaches it to the release. For a tag that’s already on GitHub, you can run **Actions → Publish Windows release** manually.
+
+## Credits and save format references
+
+The demo portraits in `assets/portrait-0.jpg` through `assets/portrait-8.jpg` were generated with ImageGen. The images depict fictional characters.
+
+- [LlamaLogic save file schema](https://github.com/Llama-Logic/LlamaLogic/blob/main/LlamaLogic.Protobuf/Protos/FileSerialization.proto)
+- [EA modder notes on family relationships](https://forums.ea.com/blog/the-sims-game-info-hub-en/the-sims-4-code-changes-for-modders---feb-3rd-base-game-update/13120743)
+- [MySaveFile genealogy fields](https://github.com/imananana/MySaveFile/blob/main/src/lib/parser/genealogy.ts)
+- [MySaveFile trait IDs](https://github.com/imananana/MySaveFile/blob/main/src/data/stockTraits.ts)
