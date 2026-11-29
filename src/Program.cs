@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
@@ -44,9 +45,10 @@ namespace SimsLegacy
                     string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SimsLegacyStudio");
                     Directory.CreateDirectory(directory);
                     string path = Path.Combine(directory, "library.json");
-                    var library = Load(path);
+                    bool loadedFromDisk;
+                    var library = Load(path, out loadedFromDisk);
                     if (library.Trees.Count == 0) library.Trees.Add(Dynasty.Example());
-                    Application.Run(new MainWindow(library, path));
+                    Application.Run(new MainWindow(library, path, loadedFromDisk));
                 }
                 catch (Exception ex)
                 {
@@ -56,24 +58,65 @@ namespace SimsLegacy
             }
         }
 
-        private static Library Load(string path)
+        private static Library Load(string path, out bool loadedFromDisk)
         {
-            if (!File.Exists(path)) return new Library();
-            try
+            loadedFromDisk = false;
+            string original = null;
+            if (File.Exists(path))
             {
-                var library = Storage.Parse<Library>(File.ReadAllText(path));
-                if (library == null || library.Trees == null) throw new InvalidDataException("Не удалось прочитать библиотеку.");
-                foreach (var tree in library.Trees) Storage.Validate(tree);
-                return library;
+                try
+                {
+                    var library = Storage.ReadLibrary(path);
+                    loadedFromDisk = true;
+                    return library;
+                }
+                catch (Exception)
+                {
+                    original = path + ".backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N");
+                    File.Copy(path, original);
+                }
             }
-            catch (Exception)
+
+            var recovered = OfferRecovery(path, original == null ? "Файл библиотеки отсутствует." : "Библиотека не открылась.");
+            if (recovered != null)
             {
-                string backup = path + ".backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6);
-                File.Copy(path, backup);
-                AppNotice.Show("Библиотека не открылась. Резервная копия сохранена:\n" + backup,
+                loadedFromDisk = true;
+                return recovered;
+            }
+            if (original != null)
+                AppNotice.Show("Библиотека не открылась. Исходный файл сохранён по пути\n" + original +
+                    "\nДоступные копии можно открыть через «Мои династии → Резервные копии».",
                     "Sims Legacy Studio", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return new Library();
+            return new Library { Trees = new List<Dynasty>() };
+        }
+
+        private static Library OfferRecovery(string path, string problem)
+        {
+            LibraryBackups.Copy[] copies;
+            try { copies = new LibraryBackups(path).List(); }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+            foreach (var copy in copies)
+            {
+                Library recovered;
+                try { recovered = Storage.ReadLibrary(copy.Path); }
+                catch (Exception) { continue; }
+                if (recovered.Trees.Count == 0) continue;
+                if (AppNotice.Show(problem + " Восстановить библиотеку из последней доступной копии?\n\n" + copy,
+                    "Sims Legacy Studio", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) break;
+                try
+                {
+                    Storage.Write(path, Storage.Json(recovered));
+                    return recovered;
+                }
+                catch (Exception ex)
+                {
+                    AppNotice.Show("Не удалось восстановить библиотеку. " + ex.Message,
+                        "Sims Legacy Studio", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    break;
+                }
             }
+            return null;
         }
     }
 }

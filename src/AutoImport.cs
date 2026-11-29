@@ -28,6 +28,8 @@ namespace SimsLegacy
         internal static Batch Prepare(Dynasty target, Dynasty incoming, AutoImportSettings settings)
         {
             var batch = new Batch(settings.SeenGameIds);
+            var deleted = new HashSet<string>(target.DeletedCards.Select(item => item.Card.GameId)
+                .Where(id => !String.IsNullOrEmpty(id)), StringComparer.Ordinal);
             var existing = new Dictionary<string, Sim>(StringComparer.Ordinal);
             foreach (var sim in target.Sims)
                 if (!String.IsNullOrEmpty(sim.GameId) && !existing.ContainsKey(sim.GameId))
@@ -41,7 +43,7 @@ namespace SimsLegacy
                 Sim known;
                 if (existing.TryGetValue(sim.GameId, out known))
                     map.Add(sim.Id, known.Id);
-                else if (firstSeen)
+                else if (firstSeen && !deleted.Contains(sim.GameId))
                 {
                     existing.Add(sim.GameId, sim);
                     map.Add(sim.Id, sim.Id);

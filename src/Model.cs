@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Web.Script.Serialization;
@@ -44,6 +45,56 @@ namespace SimsLegacy
         public string Kind { get; set; }
     }
 
+    public sealed class ChronicleEntry
+    {
+        public string Id { get; set; }
+        public string Title { get; set; }
+        public string Category { get; set; }
+        public string Date { get; set; }
+        public int? Generation { get; set; }
+        public string Description { get; set; }
+        public string Screenshot { get; set; }
+        public List<ChronicleParticipant> Participants { get; set; }
+
+        public ChronicleEntry()
+        {
+            Id = Guid.NewGuid().ToString("N");
+            Participants = new List<ChronicleParticipant>();
+        }
+
+        internal const string DateFormat = "yyyy-MM-dd";
+        internal const string DisplayDateFormat = "dd.MM.yyyy";
+
+        internal static bool TryDate(string value, string format, out DateTime date)
+        {
+            return DateTime.TryParseExact(value, format, CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+        }
+
+        internal string DisplayDate
+        {
+            get
+            {
+                DateTime date;
+                return TryDate(Date, DateFormat, out date) ? date.ToString(DisplayDateFormat, CultureInfo.InvariantCulture) : "Без даты";
+            }
+        }
+
+        public override string ToString() { return DisplayDate + "  ·  " + Title; }
+    }
+
+    public sealed class ChronicleParticipant
+    {
+        public string SimId { get; set; }
+        public string Name { get; set; }
+    }
+
+    public sealed class DeletedCard
+    {
+        public Sim Card { get; set; }
+        public List<Link> Links { get; set; }
+        public DateTime DeletedAtUtc { get; set; }
+    }
+
     public sealed class Dynasty
     {
         public string Id { get; set; }
@@ -58,6 +109,8 @@ namespace SimsLegacy
         public bool Labels { get; set; }
         public List<Sim> Sims { get; set; }
         public List<Link> Links { get; set; }
+        public List<ChronicleEntry> Chronicle { get; set; }
+        public List<DeletedCard> DeletedCards { get; set; }
 
         public Dynasty()
         {
@@ -69,6 +122,15 @@ namespace SimsLegacy
             Labels = true;
             Sims = new List<Sim>();
             Links = new List<Link>();
+            Chronicle = new List<ChronicleEntry>();
+            DeletedCards = new List<DeletedCard>();
+        }
+
+        internal Dynasty ForExport()
+        {
+            var copy = (Dynasty)MemberwiseClone();
+            copy.DeletedCards = new List<DeletedCard>();
+            return copy;
         }
 
         public static Dynasty Example()
@@ -104,7 +166,6 @@ namespace SimsLegacy
         public string Active { get; set; }
         public bool DarkTheme { get; set; }
         public AutoImportSettings AutoImport { get; set; }
-        public Library() { Trees = new List<Dynasty>(); }
     }
 
     public sealed class AutoImportSettings
@@ -120,17 +181,35 @@ namespace SimsLegacy
 
     internal static class Storage
     {
+        internal const int Limit = 120 * 1024 * 1024;
+
         private static JavaScriptSerializer Serializer()
         {
-            return new JavaScriptSerializer { MaxJsonLength = 120 * 1024 * 1024 };
+            return new JavaScriptSerializer { MaxJsonLength = Limit };
         }
 
         public static string Json<T>(T value) { return Serializer().Serialize(value); }
         public static T Parse<T>(string value) { return Serializer().Deserialize<T>(value); }
 
+        public static Library ReadLibrary(string path)
+        {
+            // JSON length is limited in UTF-16 code units. UTF-8 can use up to three bytes per unit.
+            if (new FileInfo(path).Length > 3L * Limit) throw new InvalidDataException("Файл библиотеки слишком большой.");
+            var library = Parse<Library>(File.ReadAllText(path));
+            if (library == null || library.Trees == null) throw new InvalidDataException("В файле нет библиотеки династий.");
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var tree in library.Trees)
+            {
+                Validate(tree);
+                if (String.IsNullOrWhiteSpace(tree.Id) || !ids.Add(tree.Id))
+                    throw new InvalidDataException("В библиотеке найден неверный или повторяющийся идентификатор династии.");
+            }
+            return library;
+        }
+
         public static void Write(string path, string json)
         {
-            var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            var temporary = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)), "." + Guid.NewGuid().ToString("N") + ".tmp");
             try
             {
                 File.WriteAllText(temporary, json);
@@ -147,11 +226,8 @@ namespace SimsLegacy
             var ids = new HashSet<string>();
             foreach (var sim in tree.Sims)
             {
-                if (sim == null || String.IsNullOrWhiteSpace(sim.Id) || !ids.Add(sim.Id) ||
-                    String.IsNullOrWhiteSpace(sim.Name) || Single.IsNaN(sim.OffsetX) || Single.IsNaN(sim.OffsetY) ||
-                    Math.Abs(sim.OffsetX) > 100000 || Math.Abs(sim.OffsetY) > 100000)
+                if (!ValidCard(sim) || !ids.Add(sim.Id))
                     throw new InvalidDataException("В файле найдена некорректная карточка сима.");
-                if (sim.Photos == null) sim.Photos = new List<string>();
             }
             var members = Family.Members(tree.Sims);
             var valid = new List<Link>();
@@ -160,6 +236,39 @@ namespace SimsLegacy
                     valid.Add(link);
             tree.Links = valid;
             if (tree.Layout < 0 || tree.Layout > 2) tree.Layout = 0;
+
+            if (tree.Chronicle == null) tree.Chronicle = new List<ChronicleEntry>();
+            var eventIds = new HashSet<string>();
+            foreach (var entry in tree.Chronicle)
+            {
+                DateTime date;
+                if (entry == null || String.IsNullOrWhiteSpace(entry.Id) || !eventIds.Add(entry.Id) ||
+                    String.IsNullOrWhiteSpace(entry.Title) || (entry.Generation.HasValue && entry.Generation.Value < 1) ||
+                    (!String.IsNullOrEmpty(entry.Date) && !ChronicleEntry.TryDate(entry.Date, ChronicleEntry.DateFormat, out date)))
+                    throw new InvalidDataException("В файле найдена некорректная запись хроники.");
+                if (entry.Participants == null) entry.Participants = new List<ChronicleParticipant>();
+                var participants = new HashSet<string>();
+                entry.Participants.RemoveAll(p => p == null || String.IsNullOrWhiteSpace(p.SimId) || !participants.Add(p.SimId));
+            }
+
+            if (tree.DeletedCards == null) tree.DeletedCards = new List<DeletedCard>();
+            foreach (var deleted in tree.DeletedCards)
+            {
+                if (deleted == null || !ValidCard(deleted.Card) || !ids.Add(deleted.Card.Id))
+                    throw new InvalidDataException("В файле найдена некорректная удалённая карточка.");
+                if (deleted.Links == null) deleted.Links = new List<Link>();
+                deleted.Links.RemoveAll(l => l == null || String.IsNullOrWhiteSpace(l.From) || String.IsNullOrWhiteSpace(l.To) ||
+                    l.From == l.To || !Family.Touches(l, deleted.Card.Id));
+            }
+        }
+
+        private static bool ValidCard(Sim sim)
+        {
+            if (sim == null || String.IsNullOrWhiteSpace(sim.Id) || String.IsNullOrWhiteSpace(sim.Name) ||
+                Single.IsNaN(sim.OffsetX) || Single.IsNaN(sim.OffsetY) ||
+                Math.Abs(sim.OffsetX) > 100000 || Math.Abs(sim.OffsetY) > 100000) return false;
+            if (sim.Photos == null) sim.Photos = new List<string>();
+            return true;
         }
     }
 

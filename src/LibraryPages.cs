@@ -14,6 +14,7 @@ namespace SimsLegacy
         {
             foreach (Control control in alternative.Controls.Cast<Control>().ToArray()) control.Dispose();
             if (page == "sims") SimDirectory();
+            else if (page == "chronicle") ChroniclePage();
             else DynastyDirectory();
         }
 
@@ -91,6 +92,9 @@ namespace SimsLegacy
             loadSave.Location = new Point(395, 17);
             loadSave.Surface = Theme.SoftGreen;
             alternative.Controls.Add(loadSave);
+            var copies = Ui.Button("Резервные копии", "restore", 174, 40, ShowBackups);
+            copies.Location = new Point(568, 17);
+            alternative.Controls.Add(copies);
             var list = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Theme.White };
             list.SetBounds(22, 80, alternative.Width - 44, alternative.Height - 93);
             list.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
@@ -142,6 +146,7 @@ namespace SimsLegacy
         {
             if (AppNotice.Show(this, "Удалить «" + entry.Title + "» из локальной библиотеки?", Text, MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (!BackupBefore("delete")) return;
             library.Trees.Remove(entry);
             if (library.AutoImport != null && library.AutoImport.TreeId == entry.Id)
             {
@@ -178,6 +183,7 @@ namespace SimsLegacy
                         treeCopy.Id = Guid.NewGuid().ToString("N");
                     }
                     else if (String.IsNullOrWhiteSpace(treeCopy.Id)) treeCopy.Id = Guid.NewGuid().ToString("N");
+                    if (!BackupBefore("import")) return;
                     library.Trees.Add(treeCopy); OpenTree(treeCopy);
                 }
                 catch (Exception ex) { AppNotice.Show(this, "Не удалось открыть проект. " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
@@ -195,7 +201,7 @@ namespace SimsLegacy
             using (var picker = new SaveFileDialog { Filter = "Династия Sims Legacy|*.simslegacy", FileName = SafeName(entry.Title),
                 DefaultExt = "simslegacy", AddExtension = true, Title = "Сохранить файл проекта" })
                 if (picker.ShowDialog(this) == DialogResult.OK)
-                    try { Storage.Write(picker.FileName, Storage.Json(entry)); status.Text = "Файл проекта сохранён"; }
+                    try { Storage.Write(picker.FileName, Storage.Json(entry.ForExport())); status.Text = "Файл проекта сохранён"; }
                     catch (Exception ex) { AppNotice.Show(this, "Не удалось сохранить проект. " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
 
@@ -288,6 +294,7 @@ namespace SimsLegacy
             }
             var chosen = ReviewImport(incoming, newTree ? incoming : target, "Импорт из The Sims 4");
             if (chosen == null) { status.Text = "Импорт отменён"; return; }
+            if (!BackupBefore("import")) return;
             if (!newTree)
                 Change(() => Mccc.Merge(target, incoming, chosen), true, "Симы из сохранения добавлены");
             else
@@ -344,6 +351,7 @@ namespace SimsLegacy
             if (tree != target) { status.Text = "Импорт отменён после смены династии"; return; }
             var chosen = ReviewImport(incoming, target);
             if (chosen == null) { status.Text = "Импорт отменён"; return; }
+            if (!BackupBefore("import")) return;
             Change(() => Mccc.Merge(target, incoming, chosen), true, "Импорт MCCC завершён");
         }
 

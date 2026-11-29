@@ -32,7 +32,13 @@ namespace SimsLegacy
         {
             library.DarkTheme = dark;
             dirty = true;
-            Theme.Apply(this, dark);
+            ApplyLibraryTheme();
+            RefreshTree(false);
+        }
+
+        private void ApplyLibraryTheme()
+        {
+            Theme.Apply(this, library.DarkTheme);
             profileTitle.ForeColor = Theme.Ink;
             foreach (var menu in new[] { simContextMenu, importContextMenu, exportContextMenu })
                 if (menu != null)
@@ -40,7 +46,6 @@ namespace SimsLegacy
                     menu.BackColor = Theme.White;
                     menu.ForeColor = Theme.Ink;
                 }
-            RefreshTree(false);
         }
 
         private void ShowSettings()
