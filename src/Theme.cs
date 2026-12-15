@@ -196,6 +196,11 @@ namespace SimsLegacy
                         g.DrawRectangle(p, 9, 3, 6, 5); g.DrawRectangle(p, 3, 16, 6, 5); g.DrawRectangle(p, 15, 16, 6, 5);
                         g.DrawLines(p, new[] { new Point(6, 16), new Point(6, 12), new Point(18, 12), new Point(18, 16) }); g.DrawLine(p, 12, 8, 12, 12);
                         break;
+                    case "photo":
+                        g.DrawRectangle(p, 3, 5, 18, 14);
+                        g.DrawEllipse(p, 6, 8, 3, 3);
+                        g.DrawLines(p, new[] { new Point(4, 18), new Point(9, 13), new Point(12, 16), new Point(16, 11), new Point(21, 16) });
+                        break;
                     case "chronicle":
                         g.DrawRectangle(p, 5, 3, 14, 18); g.DrawLine(p, 9, 3, 9, 21);
                         g.DrawLine(p, 12, 8, 16, 8); g.DrawLine(p, 12, 12, 16, 12);

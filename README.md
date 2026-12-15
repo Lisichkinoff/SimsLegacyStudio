@@ -14,6 +14,20 @@ Open **Pet Family Tree** (`Древо животных`) to add pets manually, r
 
 In **Appearance** (`Оформление`), choose a portrait layout, background color or image, connector color, and whether to show the grid and labels. Switch between light and dark modes under **Settings** (`Настройки`) → **App Theme** (`Тема приложения`).
 
+## Single-window navigation
+
+Editors, settings, appearance, help and file selection open inside the main window. Press **Назад**, **Esc** or **Alt + Left** to return without saving the current page. Nested pages preserve the previous form. Save changes to settings or appearance before switching sections in the sidebar. Use **Быстрый переход** or paste a folder path and press **Перейти**. Multi-file imports support **Ctrl**, **Shift** and **Ctrl+A**.
+
+## Photo Studio
+
+Open a legacy and choose **Фотостудия**. Photos from profiles and the chronicle appear alongside imported pictures. Choose **Семейная книга PDF** here or in **Экспорт** to generate an illustrated A4 family book with biographies by generation, a chronological timeline and an album. Pages are images, so text cannot be selected in the PDF.
+
+- Use **Добавить фото** to import multiple files into a legacy and optionally assign a generation. The app stores JPEG copies up to 1600 pixels on the longest side and leaves original files in place.
+- To capture new screenshots, enable **Автоимпорт** and select a folder, a destination legacy and an optional generation. The app checks that folder every five seconds while running, even if you open another legacy. Existing files at setup time and subfolders are skipped. **Найти дубли** lists identical pictures in this legacy and can check a folder for byte-identical files using SHA-256.
+- Click a photo, select a character and click their position to place a pin. Use **Отметки** to edit captions, album membership, generation and participants. Filters let you find photos by album, generation and character.
+- Check photos in order, then choose **В альбом** to create or expand a named album. Filter by album, select all and choose **Альбом PDF** to export. Tagged or collected profile and chronicle images are stored as independent copies. Studio data is included in backups and `.simslegacy` exports and counts toward the library size limit.
+- **Коллаж, пост, комикс** previews and saves a PNG collage, square post, portrait post or story with up to nine photos. For comics, select up to six photos and enter a speaker and dialogue for each panel.
+
 ## Import from a Sims 4 save
 
 1. Save your game in The Sims 4. In Sims Legacy Studio, select **From Game** (`Из игры`) and open a `Slot_*.save` file from `Documents\Electronic Arts\The Sims 4\saves`.

@@ -187,9 +187,9 @@ namespace SimsLegacy
             if (apply.Enabled) AddLink((Sim)candidates.SelectedItem);
         }
 
-        private void CreateMember()
+        private async void CreateMember()
         {
-            var member = Editors.SimCard(this, null, tree, library, TargetIsAnimal);
+            var member = await Editors.SimCard(this, null, tree, library, TargetIsAnimal);
             if (member == null) return;
             members.Add(member.Id, member);
             animalById.Add(member.Id, member.IsAnimal());

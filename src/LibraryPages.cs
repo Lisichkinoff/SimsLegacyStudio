@@ -15,6 +15,7 @@ namespace SimsLegacy
             foreach (Control control in alternative.Controls.Cast<Control>().ToArray()) control.Dispose();
             if (page == "sims") SimDirectory();
             else if (page == "chronicle") ChroniclePage();
+            else if (page == "studio") StudioPage();
             else DynastyDirectory();
         }
 
@@ -124,7 +125,7 @@ namespace SimsLegacy
             }
         }
 
-        private void CreateTree()
+        private async void CreateTree()
         {
             var draft = new Dynasty();
             using (var dialog = new Dialog("Новая династия", 500, 411, "Создать"))
@@ -137,17 +138,18 @@ namespace SimsLegacy
                     if (String.IsNullOrWhiteSpace(name.Text)) throw new InvalidDataException("Введите название династии.");
                     draft.Title = name.Text.Trim(); draft.Author = author.Text.Trim(); draft.About = story.Text.Trim();
                 };
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (await dialog.OpenAsync(this) != DialogResult.OK) return;
             }
             library.Trees.Add(draft); OpenTree(draft);
         }
 
-        private void DeleteTree(Dynasty entry)
+        private async void DeleteTree(Dynasty entry)
         {
-            if (AppNotice.Show(this, "Удалить «" + entry.Title + "» из локальной библиотеки?", Text, MessageBoxButtons.YesNo,
+            if (await AppNotice.Present(this, "Удалить «" + entry.Title + "» из локальной библиотеки?", Text, MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question) != DialogResult.Yes) return;
             if (!BackupBefore("delete")) return;
             library.Trees.Remove(entry);
+            if (library.Screenshots != null && library.Screenshots.TreeId == entry.Id) library.Screenshots = null;
             if (library.AutoImport != null && library.AutoImport.TreeId == entry.Id)
             {
                 library.AutoImport = null;
@@ -166,11 +168,11 @@ namespace SimsLegacy
             RefreshTree(false);
         }
 
-        private void OpenProject()
+        private async void OpenProject()
         {
-            using (var picker = new OpenFileDialog { Filter = "Династия Sims Legacy|*.simslegacy;*.json", Title = "Открыть файл проекта" })
+            using (var picker = new FilePicker() { Filter = "Династия Sims Legacy|*.simslegacy;*.json", Title = "Открыть файл проекта" })
             {
-                if (picker.ShowDialog(this) != DialogResult.OK) return;
+                if (await picker.OpenAsync(this) != DialogResult.OK) return;
                 try
                 {
                     if (new FileInfo(picker.FileName).Length > 120 * 1024 * 1024) throw new InvalidDataException("Размер проекта превышает 120 МБ.");
@@ -196,11 +198,11 @@ namespace SimsLegacy
             return value.Trim().TrimEnd('.');
         }
 
-        private void SaveProject(Dynasty entry)
+        private async void SaveProject(Dynasty entry)
         {
-            using (var picker = new SaveFileDialog { Filter = "Династия Sims Legacy|*.simslegacy", FileName = SafeName(entry.Title),
+            using (var picker = new FilePicker(true) { Filter = "Династия Sims Legacy|*.simslegacy", FileName = SafeName(entry.Title),
                 DefaultExt = "simslegacy", AddExtension = true, Title = "Сохранить файл проекта" })
-                if (picker.ShowDialog(this) == DialogResult.OK)
+                if (await picker.OpenAsync(this) == DialogResult.OK)
                     try { Storage.Write(picker.FileName, Storage.Json(entry.ForExport())); status.Text = "Файл проекта сохранён"; }
                     catch (Exception ex) { AppNotice.Show(this, "Не удалось сохранить проект. " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
@@ -210,15 +212,16 @@ namespace SimsLegacy
             if (exportContextMenu == null)
             {
                 exportContextMenu = CreateContextMenu();
-                exportContextMenu.Items.Add("Изображение PNG", null, (s, e) =>
+                exportContextMenu.Items.Add("Изображение PNG", null, async (s, e) =>
                 {
-                    using (var picker = new SaveFileDialog { Filter = "Изображение PNG|*.png",
+                    using (var picker = new FilePicker(true) { Filter = "Изображение PNG|*.png",
                         FileName = SafeName(tree.Title + (AnimalPage ? " — древо животных" : "")),
                         DefaultExt = "png", AddExtension = true, Title = AnimalPage ? "Экспорт древа животных" : "Экспорт семейного древа" })
-                        if (picker.ShowDialog(this) == DialogResult.OK)
+                        if (await picker.OpenAsync(this) == DialogResult.OK)
                             try { canvas.ExportPng(picker.FileName); status.Text = "Изображение сохранено"; }
                             catch (Exception ex) { AppNotice.Show(this, "Не удалось сохранить изображение. " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
                 });
+                exportContextMenu.Items.Add("Семейная книга PDF", null, (s, e) => ExportBook(null, null));
                 exportContextMenu.Items.Add("Файл проекта .simslegacy", null, (s, e) => SaveProject(tree));
             }
             exportContextMenu.Show(export, new Point(0, export.Height + 3));
@@ -236,9 +239,9 @@ namespace SimsLegacy
             importContextMenu.Show(import, new Point(0, import.Height + 5));
         }
 
-        private string SelectGameSave(bool currentSlotOnly, string previous = null)
+        private async Task<string> SelectGameSave(bool currentSlotOnly, string previous = null)
         {
-            using (var picker = new OpenFileDialog { Filter = currentSlotOnly ? "Сохранения The Sims 4|*.save" :
+            using (var picker = new FilePicker() { Filter = currentSlotOnly ? "Сохранения The Sims 4|*.save" :
                 "Сохранения The Sims 4|*.save;*.save.ver0;*.save.ver1;*.save.ver2;*.save.ver3;*.save.ver4",
                 Title = "Выбрать сохранение The Sims 4" })
             {
@@ -249,14 +252,14 @@ namespace SimsLegacy
                 picker.InitialDirectory = previous == null ? locations.FirstOrDefault(Directory.Exists) ?? documents :
                     Path.GetDirectoryName(previous);
                 if (previous != null) picker.FileName = Path.GetFileName(previous);
-                return picker.ShowDialog(this) == DialogResult.OK ? picker.FileName : null;
+                return await picker.OpenAsync(this) == DialogResult.OK ? picker.FileName : null;
             }
         }
 
         private async void ImportSave()
         {
             if (importing) return;
-            string file = SelectGameSave(false);
+            string file = await SelectGameSave(false);
             if (file == null) return;
 
             var target = tree;
@@ -264,7 +267,7 @@ namespace SimsLegacy
             importing = true;
             import.Enabled = false;
             status.Text = "Читаем сохранение The Sims 4…";
-            try { game = await Task.Run(() => GameSave.Open(file)); }
+            try { game = await RunWithProgress(status.Text, () => GameSave.Open(file)); }
             catch (Exception ex)
             {
                 status.Text = "Не удалось прочитать сохранение";
@@ -287,12 +290,12 @@ namespace SimsLegacy
                 group.SelectedIndexChanged += (s, e) => relatives.Enabled = group.SelectedIndex < households.Length;
                 var destination = dialog.Choice("Куда импортировать", new object[] { "Новая династия", "Текущая династия · " + target.Title }, 0);
                 dialog.Note("На следующем шаге можно убрать отдельных симов.", 34);
-                if (dialog.ShowDialog(this) != DialogResult.OK) { status.Text = "Импорт отменён"; return; }
+                if (await dialog.OpenAsync(this) != DialogResult.OK) { status.Text = "Импорт отменён"; return; }
                 var household = group.SelectedIndex < households.Length ? households[group.SelectedIndex] : null;
                 incoming = game.CreateTree(household, relatives.Checked);
                 newTree = destination.SelectedIndex == 0;
             }
-            var chosen = ReviewImport(incoming, newTree ? incoming : target, "Импорт из The Sims 4");
+            var chosen = await ReviewImport(incoming, newTree ? incoming : target, "Импорт из The Sims 4");
             if (chosen == null) { status.Text = "Импорт отменён"; return; }
             if (!BackupBefore("import")) return;
             if (!newTree)
@@ -311,10 +314,10 @@ namespace SimsLegacy
         {
             if (importing) return;
             string[] files;
-            using (var picker = new OpenFileDialog { Filter = "Файлы MCCC|*.txt;*.log;*.ged;*.gedcom|Все файлы|*.*",
+            using (var picker = new FilePicker() { Filter = "Файлы MCCC|*.txt;*.log;*.ged;*.gedcom|Все файлы|*.*",
                 Title = "Выбрать отчёты MCCC или файлы GEDCOM", Multiselect = true })
             {
-                if (picker.ShowDialog(this) != DialogResult.OK) return;
+                if (await picker.OpenAsync(this) != DialogResult.OK) return;
                 files = picker.FileNames;
             }
             var target = tree;
@@ -323,7 +326,7 @@ namespace SimsLegacy
             status.Text = "Чтение отчёта MCCC…";
             try
             {
-                incoming = await Task.Run(() =>
+                incoming = await RunWithProgress(status.Text, () =>
                 {
                     var combined = new Dynasty();
                     foreach (string file in files)
@@ -349,13 +352,13 @@ namespace SimsLegacy
                 return;
             }
             if (tree != target) { status.Text = "Импорт отменён после смены династии"; return; }
-            var chosen = ReviewImport(incoming, target);
+            var chosen = await ReviewImport(incoming, target);
             if (chosen == null) { status.Text = "Импорт отменён"; return; }
             if (!BackupBefore("import")) return;
             Change(() => Mccc.Merge(target, incoming, chosen), true, "Импорт MCCC завершён");
         }
 
-        private HashSet<string> ReviewImport(Dynasty incoming, Dynasty target, string heading = "Импорт MCCC")
+        private async Task<HashSet<string>> ReviewImport(Dynasty incoming, Dynasty target, string heading = "Импорт MCCC")
         {
             var entries = incoming.Sims.OrderBy(s => s.Name).ToList();
             using (var dialog = new Dialog(heading, 590, 635, "Импорт"))
@@ -397,13 +400,13 @@ namespace SimsLegacy
                 {
                     if (selectedIds.Count == 0) throw new InvalidDataException("Отметьте хотя бы одного сима.");
                 };
-                return dialog.ShowDialog(this) == DialogResult.OK ? selectedIds : null;
+                return await dialog.OpenAsync(this) == DialogResult.OK ? selectedIds : null;
             }
         }
 
-        private void Help()
+        private async void Help()
         {
-            using (var dialog = new Dialog("Справка", 600, 590, "Закрыть"))
+            using (var dialog = new Dialog("Справка", 710, 590, "Закрыть", null) { NavigationPage = true })
             {
                 dialog.Caption("Работа с деревом");
                 dialog.Note("Щёлкните по портрету, чтобы открыть карточку. Двойной щелчок открывает редактор, правый — меню родственников. Перетаскивайте портреты и фон, меняйте масштаб колесом мыши. Ctrl+Z и Ctrl+Y отменяют и повторяют изменения.", 81);
@@ -413,9 +416,11 @@ namespace SimsLegacy
                 dialog.Note("Нажмите на сима и выберите MC Command Center → Sim Commands → Logging Commands → Log Sim Details. Включите Traits и создайте отчёт. Для списка симов на участке введите get_pop s m lot в консоли. В меню «Импорт → Отчёты MCCC и GEDCOM» можно выбрать несколько файлов сразу.", 108);
                 dialog.Caption("Импорт семейных связей");
                 dialog.Note("С модулем MC Gedcom введите gedcom Имя Фамилия. Откройте созданный .ged через «Отчёты MCCC и GEDCOM», чтобы добавить симов и родственные связи в открытую династию.", 72);
+                dialog.Caption("Фотостудия");
+                dialog.Note("В фотостудии подключите папку скриншотов через «Автоимпорт». Щёлкните по снимку для отметки персонажа. Флажки задают порядок кадров в коллаже, комиксе и альбоме. «Семейная книга PDF» собирает всю династию.", 110);
                 dialog.Caption("Обмен династиями");
                 dialog.Note("Экспортируйте дерево как PNG или сохраните файл .simslegacy вместе с портретами и биографиями. Файлы других игроков открываются в разделе «Мои династии».", 62);
-                dialog.ShowDialog(this);
+                await dialog.OpenAsync(this);
             }
         }
     }

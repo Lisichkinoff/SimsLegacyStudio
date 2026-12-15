@@ -110,6 +110,7 @@ namespace SimsLegacy
         public List<Sim> Sims { get; set; }
         public List<Link> Links { get; set; }
         public List<ChronicleEntry> Chronicle { get; set; }
+        public List<StudioPhoto> Gallery { get; set; }
         public List<DeletedCard> DeletedCards { get; set; }
 
         public Dynasty()
@@ -123,6 +124,7 @@ namespace SimsLegacy
             Sims = new List<Sim>();
             Links = new List<Link>();
             Chronicle = new List<ChronicleEntry>();
+            Gallery = new List<StudioPhoto>();
             DeletedCards = new List<DeletedCard>();
         }
 
@@ -166,6 +168,7 @@ namespace SimsLegacy
         public string Active { get; set; }
         public bool DarkTheme { get; set; }
         public AutoImportSettings AutoImport { get; set; }
+        public ScreenshotWatch Screenshots { get; set; }
     }
 
     public sealed class AutoImportSettings
@@ -249,6 +252,19 @@ namespace SimsLegacy
                 if (entry.Participants == null) entry.Participants = new List<ChronicleParticipant>();
                 var participants = new HashSet<string>();
                 entry.Participants.RemoveAll(p => p == null || String.IsNullOrWhiteSpace(p.SimId) || !participants.Add(p.SimId));
+            }
+
+            if (tree.Gallery == null) tree.Gallery = new List<StudioPhoto>();
+            foreach (var photo in tree.Gallery)
+            {
+                if (photo == null || String.IsNullOrWhiteSpace(photo.Data) || photo.Data.Length > 5 * 1024 * 1024 ||
+                    String.IsNullOrWhiteSpace(photo.Title) || photo.Generation < 1)
+                    throw new InvalidDataException("В файле найдена некорректная фотография.");
+                photo.People = StudioPhoto.Clean(photo.People);
+                photo.Albums = StudioPhoto.Clean(photo.Albums);
+                if (photo.Pins == null) photo.Pins = new List<PhotoPin>();
+                photo.Pins.RemoveAll(pin => pin == null || !photo.People.Contains(pin.SimId) ||
+                    !(pin.X >= 0 && pin.X <= 1 && pin.Y >= 0 && pin.Y <= 1));
             }
 
             if (tree.DeletedCards == null) tree.DeletedCards = new List<DeletedCard>();

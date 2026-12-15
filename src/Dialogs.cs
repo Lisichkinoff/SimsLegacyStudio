@@ -3,52 +3,103 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace SimsLegacy
 {
-    internal class Dialog : AppWindow
+    internal class Dialog : UserControl
     {
         private readonly FlowLayoutPanel body;
-        private readonly ActionButton save;
-        private readonly int fieldWidth;
+        private readonly RoundedPanel card;
+        private readonly ActionButton cancel, back;
+        private readonly Label heading;
+        private readonly int fieldWidth, preferredHeight;
+        private readonly TaskCompletionSource<DialogResult> completion = new TaskCompletionSource<DialogResult>();
+        internal readonly ActionButton SaveButton;
+        internal Task ClosedTask { get { return completion.Task; } }
+        internal readonly int PageWidth;
+        internal bool Busy, NavigationPage;
+        internal Action Dismiss;
+        internal Func<Task<bool>> CanAcceptAsync;
         public Action ValidateAndSave;
 
         public Dialog(string title, int width = 540, int height = 570, string accept = "Сохранить",
             string cancelText = "Отмена")
         {
-            Text = title; BackColor = Theme.Paper; ForeColor = Theme.Ink; Font = Theme.Font(14);
-            StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false;
-            MaximizeBox = false; MinimizeBox = false;
-            ClientSize = new Size(width, Math.Min(height, Screen.PrimaryScreen.WorkingArea.Height - 65));
+            AutoScaleMode = AutoScaleMode.None;
+            Text = AccessibleName = title;
+            BackColor = Theme.Paper; ForeColor = Theme.Ink; Font = Theme.Font(14);
+            DoubleBuffered = true;
+            PageWidth = width;
+            preferredHeight = height;
+            ClientSize = new Size(width, height);
             fieldWidth = width - 68;
+            heading = Ui.Label(title, 30, Theme.Ink, true);
+            back = Ui.Button("Назад", "undo", 110, 37, () => Finish(DialogResult.Cancel));
+            card = new RoundedPanel(22) { BackColor = Theme.White };
             body = new FlowLayoutPanel {
                 FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true,
-                Padding = new Padding(26, 4, 13, 12)
+                Padding = new Padding(26, 17, 12, 12), BackColor = Theme.White
             };
-            body.SetBounds(1, CaptionHeight + 4, width - 2, ClientSize.Height - CaptionHeight - 68);
-            Controls.Add(body);
+            card.Controls.Add(body);
             if (cancelText != null)
             {
-                var cancel = Ui.Button(cancelText, null, 104, 38, () => Close());
-                cancel.DialogResult = DialogResult.Cancel;
-                cancel.SetBounds(width - 252, ClientSize.Height - 54, 102, 38);
-                Controls.Add(cancel);
-                CancelButton = cancel;
+                cancel = Ui.Button(cancelText, null, 104, 38, () => Finish(DialogResult.Cancel));
+                card.Controls.Add(cancel);
             }
-            save = Ui.Button(accept, "check", 120, 38, () =>
+            SaveButton = Ui.Button(accept, "check", 130, 38, async () =>
             {
                 try
                 {
                     if (ValidateAndSave != null) ValidateAndSave();
-                    DialogResult = DialogResult.OK;
+                    if (CanAcceptAsync != null && !await CanAcceptAsync()) return;
+                    Finish(DialogResult.OK);
                 }
                 catch (InvalidDataException e) { AppNotice.Show(this, e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Information); }
             }, true);
-            save.SetBounds(width - 143, ClientSize.Height - 54, 119, 38);
-            Controls.Add(save);
-            AcceptButton = save;
+            card.Controls.Add(SaveButton);
+            Controls.AddRange(new Control[] { card, heading, back });
+            Arrange();
         }
+
+        internal virtual Task<DialogResult> OpenAsync(Control owner)
+        {
+            heading.Text = AccessibleName = Text;
+            var window = (MainWindow)owner.FindForm();
+            back.Visible = SaveButton.Visible = !Busy;
+            window.Present(this);
+            return completion.Task;
+        }
+
+        internal void Finish(DialogResult result)
+        {
+            if (Dismiss == null || (Busy && result != DialogResult.OK)) return;
+            Dismiss();
+            Dismiss = null;
+            completion.TrySetResult(result);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (SaveButton != null) Arrange();
+        }
+
+        private void Arrange()
+        {
+            int w = Math.Min(Width, PageWidth);
+            int h = Math.Max(125, Math.Min(Height - 70, Math.Max(preferredHeight - 40, body.Controls.Count == 0 ? 0 :
+                body.Controls.Cast<Control>().Sum(c => c.Height + c.Margin.Vertical) + 99)));
+            heading.SetBounds(0, 0, Math.Max(1, w - 118), 62);
+            back.Location = new Point(w - back.Width, 13);
+            card.SetBounds(0, 68, w, h);
+            body.SetBounds(1, 1, w - 2, h - (Busy ? 2 : 68));
+            SaveButton.Location = new Point(w - 153, h - 54);
+            if (cancel != null) cancel.Location = new Point(w - 267, h - 54);
+        }
+
+        internal void LayoutPage() { Arrange(); }
 
         public void Add(Control control, int bottom = 12)
         {
@@ -94,30 +145,29 @@ namespace SimsLegacy
             return check;
         }
 
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            base.OnPaint(e);
-            using (var divider = new Pen(Theme.Line))
-                e.Graphics.DrawLine(divider, 25, ClientSize.Height - 63, ClientSize.Width - 25, ClientSize.Height - 63);
-        }
     }
 
     internal static class AppNotice
     {
-        public static DialogResult Show(Form owner, string message)
-        {
-            return Show(owner, message, owner == null ? "Sims Legacy Studio" : owner.Text,
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-
+        // Startup and the separate update installer run before any main window exists.
         public static DialogResult Show(string message, string title, MessageBoxButtons buttons, MessageBoxIcon icon)
         {
-            return Show(Form.ActiveForm, message, title, buttons, icon);
+            return MessageBox.Show(message, title, buttons, icon);
         }
 
-        public static DialogResult Show(Form owner, string message, string title, MessageBoxButtons buttons, MessageBoxIcon icon)
+        public static async void Show(Control owner, string message, string title = "Sims Legacy Studio",
+            MessageBoxButtons buttons = MessageBoxButtons.OK, MessageBoxIcon icon = MessageBoxIcon.Information)
         {
-            bool confirm = buttons == MessageBoxButtons.YesNo;
+            await Present(owner, message, title, buttons, icon);
+        }
+
+        public static Task<DialogResult> Present(Control owner, string message, string title, MessageBoxButtons buttons, MessageBoxIcon icon)
+        {
+            return NoticeAsync(owner, message, title, buttons == MessageBoxButtons.YesNo, icon);
+        }
+
+        private static async Task<DialogResult> NoticeAsync(Control owner, string message, string title, bool confirm, MessageBoxIcon icon)
+        {
             int measuredHeight;
             using (var font = Theme.Font(15))
                 measuredHeight = TextRenderer.MeasureText(message, font, new Size(505, 10000),
@@ -125,11 +175,10 @@ namespace SimsLegacy
             int textHeight = Math.Max(44, measuredHeight + 14);
             using (var dialog = new Dialog(title, 577, Math.Min(465, 174 + textHeight), confirm ? "Да" : "Закрыть", confirm ? "Нет" : null))
             {
-                if (owner == null) dialog.StartPosition = FormStartPosition.CenterScreen;
                 var body = Ui.Label(message, 15, icon == MessageBoxIcon.Error ? Theme.Danger : Theme.Ink);
                 body.Height = textHeight;
                 dialog.Add(body);
-                var result = owner == null ? dialog.ShowDialog() : dialog.ShowDialog(owner);
+                var result = await dialog.OpenAsync(owner);
                 return confirm ? (result == DialogResult.OK ? DialogResult.Yes : DialogResult.No) : DialogResult.OK;
             }
         }
@@ -155,9 +204,9 @@ namespace SimsLegacy
             return button;
         }
 
-        public static OpenFileDialog ImagePicker()
+        public static FilePicker ImagePicker()
         {
-            return new OpenFileDialog { Filter = "Изображения|*.jpg;*.jpeg;*.png;*.bmp;*.gif", Title = "Выбрать изображение" };
+            return new FilePicker { Filter = "Изображения|*.jpg;*.jpeg;*.png;*.bmp;*.gif", Title = "Выбрать изображение", PreviewImages = true };
         }
 
         public static ToolTip Hints()
@@ -193,7 +242,7 @@ namespace SimsLegacy
             "#F5F4EC", "#E7DBC2", "#D7BC91", "#B48D5E", "#866247", "#523D35", "#35332B"
         };
 
-        internal static Color Choose(Form owner, string title, Color current)
+        internal static async Task<Color> Choose(Control owner, string title, Color current)
         {
             using (var dialog = new Dialog(title, 508, 470))
             {
@@ -223,7 +272,7 @@ namespace SimsLegacy
                 {
                     if (!TryRead(input.Text, out selected)) throw new InvalidDataException("Введите цвет в формате #RRGGBB.");
                 };
-                return dialog.ShowDialog(owner) == DialogResult.OK ? selected : current;
+                return await dialog.OpenAsync(owner) == DialogResult.OK ? selected : current;
             }
         }
 
@@ -243,7 +292,7 @@ namespace SimsLegacy
 
     internal static class Editors
     {
-        public static Sim SimCard(Form owner, Sim source, Dynasty tree, List<Dynasty> library, bool newAnimal = false)
+        public static async Task<Sim> SimCard(Control owner, Sim source, Dynasty tree, List<Dynasty> library, bool newAnimal = false)
         {
             Sim draft = source == null ? new Sim() : Storage.Parse<Sim>(Storage.Json(source));
             bool animal = source == null ? newAnimal : source.IsAnimal();
@@ -288,11 +337,11 @@ namespace SimsLegacy
                 };
                 refreshPhotos();
                 var actions = new FlowLayoutPanel { Height = 40, WrapContents = false };
-                actions.Controls.Add(Ui.Button("Добавить фото", "plus", 136, 34, () =>
+                actions.Controls.Add(Ui.Button("Добавить фото", "plus", 136, 34, async () =>
                 {
                     if (draft.Photos.Count >= 20) { AppNotice.Show(dialog, "В одной карточке можно хранить до 20 фотографий."); return; }
                     using (var picker = Ui.ImagePicker())
-                        if (picker.ShowDialog(dialog) == DialogResult.OK)
+                        if (await picker.OpenAsync(dialog) == DialogResult.OK)
                             try { draft.Photos.Add(Photos.Import(picker.FileName, 1100)); refreshPhotos(); }
                             catch (Exception e) { AppNotice.Show(dialog, "Не удалось открыть изображение. " + e.Message); }
                 }));
@@ -325,27 +374,24 @@ namespace SimsLegacy
                     draft.Traits = traits.Text.Trim(); draft.Birthplace = birthplace.Text.Trim(); draft.Bio = bio.Text.Trim();
                     draft.Deceased = dead.Checked; draft.LinkedTree = linked.SelectedIndex > 0 ? available[linked.SelectedIndex - 1].Id : null;
                 };
-                return dialog.ShowDialog(owner) == DialogResult.OK ? draft : null;
+                return await dialog.OpenAsync(owner) == DialogResult.OK ? draft : null;
             }
         }
 
-        public static void ShowPhoto(Form owner, string photo)
+        public static async void ShowPhoto(Control owner, string photo)
         {
             using (var image = Photos.Read(photo, true))
-            using (var form = new AppWindow { Text = "Фотография", StartPosition = FormStartPosition.CenterParent,
-                ClientSize = new Size(Math.Min(800, Screen.PrimaryScreen.WorkingArea.Width - 60), Math.Min(650, Screen.PrimaryScreen.WorkingArea.Height - 75)),
-                ShowInTaskbar = false, KeyPreview = true })
+            using (var form = new Dialog("Фотография", 935, 810, "Закрыть", null))
             {
                 if (image == null) return;
-                var preview = new PictureBox { Image = image, SizeMode = PictureBoxSizeMode.Zoom };
-                preview.SetBounds(15, 65, form.ClientSize.Width - 30, form.ClientSize.Height - 81);
-                form.Controls.Add(preview);
-                form.KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) form.Close(); };
-                form.ShowDialog(owner);
+                var preview = new PictureBox { Image = image, SizeMode = PictureBoxSizeMode.Zoom,
+                    Height = Math.Max(210, Math.Min(635, owner.FindForm().ClientSize.Height - 253)) };
+                form.Add(preview);
+                await form.OpenAsync(owner);
             }
         }
 
-        public static void Metadata(Form owner, Dynasty tree, Action<Action> change)
+        public static async void Metadata(Control owner, Dynasty tree, Action<Action> change)
         {
             using (var dialog = new Dialog("О династии", 500, 410))
             {
@@ -356,14 +402,14 @@ namespace SimsLegacy
                 {
                     if (String.IsNullOrWhiteSpace(name.Text)) throw new InvalidDataException("Введите название династии.");
                 };
-                if (dialog.ShowDialog(owner) == DialogResult.OK)
+                if (await dialog.OpenAsync(owner) == DialogResult.OK)
                     change(() => { tree.Title = name.Text.Trim(); tree.Author = author.Text.Trim(); tree.About = about.Text.Trim(); });
             }
         }
 
-        public static void Appearance(Form owner, Dynasty tree, Action<Action> change)
+        public static async void Appearance(Control owner, Dynasty tree, Action<Action> change)
         {
-            using (var dialog = new Dialog("Оформление древа", 510, 505))
+            using (var dialog = new Dialog("Оформление", 710, 505) { NavigationPage = true })
             {
                 var layout = dialog.Choice("Вид карточек", new object[] { "Круглые портреты", "Квадратные портреты", "Компактные портреты" }, tree.Layout);
                 var grid = dialog.Toggle("Точечная сетка на фоне", tree.Grid);
@@ -373,10 +419,14 @@ namespace SimsLegacy
                 bool backgroundChanged = false, accentChanged = false;
                 string picture = tree.Backdrop;
                 var colors = new FlowLayoutPanel { Height = 42, WrapContents = false };
-                var custom = Ui.Button("Свой цвет", null, 115, 34, () =>
+                ActionButton custom = null;
+                custom = Ui.Button("Свой цвет", null, 115, 34, async () =>
                 {
-                    var color = AppColorPicker.Choose(dialog, "Цвет фона", background);
+                    var color = await AppColorPicker.Choose(dialog, "Цвет фона", background);
                     if (color.ToArgb() != background.ToArgb()) { background = color; backgroundChanged = true; }
+                    custom.Surface = Theme.CanvasBackground(background);
+                    custom.ForeColor = Theme.CanvasText(custom.Surface);
+                    custom.Invalidate();
                 });
                 string[] palette = Theme.Dark ? new[] { "#172837", "#1E3732", "#3D2B2A", "#322C44", "#35332B" } :
                     new[] { "#EAF7FE", "#E5F7ED", "#FBEFE9", "#F1EDFD", "#F5F4EC" };
@@ -398,32 +448,26 @@ namespace SimsLegacy
                 }
                 custom.Surface = Theme.CanvasBackground(background);
                 custom.ForeColor = Theme.CanvasText(custom.Surface);
-                custom.Click += (s, e) =>
-                {
-                    custom.Surface = Theme.CanvasBackground(background);
-                    custom.ForeColor = Theme.CanvasText(custom.Surface);
-                    custom.Invalidate();
-                };
                 colors.Controls.Add(custom);
                 dialog.Add(colors);
-                var accentButton = Ui.Button("Цвет линий и акцента", "tune", 200, 36, () =>
+                var accentButton = Ui.Button("Цвет линий и акцента", "tune", 200, 36, async () =>
                 {
-                    var color = AppColorPicker.Choose(dialog, "Цвет линий и акцента", accent);
+                    var color = await AppColorPicker.Choose(dialog, "Цвет линий и акцента", accent);
                     if (color.ToArgb() != accent.ToArgb()) { accent = color; accentChanged = true; }
                 });
                 dialog.Add(accentButton);
-                var add = Ui.Button(String.IsNullOrEmpty(picture) ? "Выбрать фоновое изображение" : "Заменить фоновое изображение", "import", 270, 38, () =>
+                ActionButton add = null;
+                add = Ui.Button(String.IsNullOrEmpty(picture) ? "Выбрать фоновое изображение" : "Заменить фоновое изображение", "import", 270, 38, async () =>
                 {
                     using (var picker = Ui.ImagePicker())
-                        if (picker.ShowDialog(dialog) == DialogResult.OK)
-                            try { picture = Photos.Import(picker.FileName, 2000); }
+                        if (await picker.OpenAsync(dialog) == DialogResult.OK)
+                            try { picture = Photos.Import(picker.FileName, 2000); add.Text = "Заменить фоновое изображение"; }
                             catch (Exception e) { AppNotice.Show(dialog, "Не удалось открыть изображение. " + e.Message); }
                 });
-                add.Click += (s, e) => { if (picture != null) add.Text = "Заменить фоновое изображение"; };
                 dialog.Add(add, 3);
                 dialog.Add(Ui.Button("Убрать фоновое изображение", "close", 270, 36,
                     () => { picture = null; add.Text = "Выбрать фоновое изображение"; }));
-                if (dialog.ShowDialog(owner) == DialogResult.OK)
+                if (await dialog.OpenAsync(owner) == DialogResult.OK)
                     change(() =>
                     {
                         tree.Layout = layout.SelectedIndex; tree.Grid = grid.Checked; tree.Labels = labels.Checked;

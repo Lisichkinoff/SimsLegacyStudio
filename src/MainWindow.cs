@@ -16,7 +16,7 @@ namespace SimsLegacy
         private readonly Panel rail, masthead, workspace, board, profile, alternative, statusBar;
         private readonly Label title, subtitle, count, status, profileTitle, boardTitle;
         private readonly ActionButton add, import, gameImport, export, previewButton, rename, undo, redo;
-        private readonly ActionButton treeNav, animalNav, simNav, chronicleNav, libraryNav, updatesNav;
+        private readonly ActionButton updatesNav;
         private readonly FamilyCanvas canvas;
         private readonly ToolTip tips = Ui.Hints();
         private readonly List<string> undoStack = new List<string>(), redoStack = new List<string>();
@@ -45,15 +45,16 @@ namespace SimsLegacy
             rail = new RoundedPanel(24) { BackColor = Theme.Sidebar };
             rail.Paint += PaintRail;
             Controls.Add(rail);
-            treeNav = Nav("Семейное древо", "tree", () => Navigate("tree"), 21);
-            animalNav = Nav("Древо животных", "paw", () => Navigate("animals"), 70);
-            simNav = Nav("Все симы", "people", () => Navigate("sims"), 119);
-            chronicleNav = Nav("Хроника семьи", "chronicle", () => Navigate("chronicle"), 168);
-            libraryNav = Nav("Мои династии", "folder", () => Navigate("library"), 217);
-            Nav("Оформление", "spark", () => Editors.Appearance(this, tree, a => Change(a)), 278);
-            Nav("Настройки", "tune", ShowSettings, 324);
-            Nav("Справка", "help", Help, 370);
-            updatesNav = Nav("Обновления", "import", () => ShowUpdatesMenu(updatesNav), 416);
+            Nav("Семейное древо", "tree", () => Navigate("tree"), 21, "tree");
+            Nav("Древо животных", "paw", () => Navigate("animals"), 70, "animals");
+            Nav("Все симы", "people", () => Navigate("sims"), 119, "sims");
+            Nav("Хроника семьи", "chronicle", () => Navigate("chronicle"), 168, "chronicle");
+            Nav("Фотостудия", "photo", () => Navigate("studio"), 217, "studio");
+            Nav("Мои династии", "folder", () => Navigate("library"), 266, "library");
+            Nav("Оформление", "spark", () => Editors.Appearance(this, tree, a => Change(a)), 327);
+            Nav("Настройки", "tune", ShowSettings, 373);
+            Nav("Справка", "help", Help, 419);
+            updatesNav = Nav("Обновления", "import", () => ShowUpdatesMenu(updatesNav), 465);
             masthead = new Panel { BackColor = Theme.Paper };
             Controls.Add(masthead);
             title = Ui.Label("", 35, Theme.Ink, true);
@@ -107,6 +108,12 @@ namespace SimsLegacy
             Resize += (s, e) => LayoutWindow();
             FormClosing += (s, e) =>
             {
+                if (activePage != null)
+                {
+                    e.Cancel = true;
+                    if (!activePage.Busy) activePage.Finish(DialogResult.Cancel);
+                    return;
+                }
                 if (downloadingUpdate) { e.Cancel = true; return; }
                 if (importing) { e.Cancel = true; return; }
                 if (pendingUpdate != null)
@@ -114,15 +121,21 @@ namespace SimsLegacy
                     e.Cancel = !StartUpdate();
                     return;
                 }
-                if (dirty && !Save() && AppNotice.Show(this, "Изменения не сохранены. Закрыть приложение?", Text,
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) e.Cancel = true;
+                if (!exitWithoutSaving && dirty && !Save())
+                {
+                    e.Cancel = true;
+                    ConfirmExit();
+                }
             };
             autoImportTimer.Tick += (s, e) => CheckAutoImport();
+            screenshotTimer.Tick += (s, e) => CheckScreenshots();
             Shown += (s, e) =>
             {
+                if (!TopLevel) return;
                 if (loadedFromDisk) TryDailyBackup(() => Storage.Json(library));
                 CheckUpdates(false);
                 UpdateAutoImportTimer();
+                screenshotTimer.Start();
             };
             ResumeLayout();
             LayoutWindow();
@@ -142,16 +155,26 @@ namespace SimsLegacy
             using (var minor = Theme.Font(11))
             using (var division = new Pen(Color.FromArgb(50, 93, 117)))
             {
-                g.DrawLine(division, 20, 267, rail.Width - 20, 267);
+                g.DrawLine(division, 20, 317, rail.Width - 20, 317);
+                if (rail.Height < 585) return;
                 g.DrawLine(division, 20, rail.Height - 69, rail.Width - 20, rail.Height - 69);
                 Theme.Icon(g, "check", new RectangleF(23, rail.Height - 49, 17, 17), Theme.Lime);
                 Theme.Text(g, "Локальная библиотека", minor, Theme.SidebarText, new RectangleF(47, rail.Height - 54, 155, 26));
             }
         }
 
-        private ActionButton Nav(string label, string icon, Action run, int y)
+        private ActionButton Nav(string label, string icon, Action run, int y, string key = null)
         {
-            var button = Ui.Button(label, icon, 184, 43, run);
+            var button = Ui.Button(label, icon, 184, 43, () =>
+            {
+                if (activePage != null)
+                {
+                    if (!activePage.NavigationPage || activePage.Text == label) return;
+                    activePage.Finish(DialogResult.Cancel);
+                }
+                run();
+            });
+            button.Tag = key ?? label;
             button.Location = new Point(14, y);
             button.AlignLeft = true; button.Surface = Color.Transparent; button.Stroke = Color.Transparent; button.ForeColor = Theme.SidebarText;
             rail.Controls.Add(button);
@@ -178,6 +201,7 @@ namespace SimsLegacy
 
         private void LayoutWindow()
         {
+            LayoutPage();
             int left = 246, w = ClientSize.Width - left - 19;
             rail.SetBounds(15, CaptionHeight + 12, 212, ClientSize.Height - CaptionHeight - 27); rail.Invalidate();
             masthead.SetBounds(left, CaptionHeight + 1, w, 108);
@@ -188,7 +212,7 @@ namespace SimsLegacy
             import.Location = new Point(export.Left - import.Width - 7, y);
             gameImport.Location = new Point(import.Left - gameImport.Width - 7, y);
             rename.Location = new Point(Math.Max(4, gameImport.Left - 46), y);
-            bool headerOnly = page == "library" || page == "chronicle";
+            bool headerOnly = page == "library" || page == "chronicle" || page == "studio";
             int textWidth = headerOnly || narrow ? w : preview ? export.Left - 10 : rename.Left - 9;
             title.SetBounds(0, narrow ? 8 : 21, Math.Max(100, textWidth), 47);
             subtitle.SetBounds(2, narrow ? 53 : 69, headerOnly ? w : Math.Max(180, rename.Left - 10), narrow ? 19 : 25);
@@ -216,15 +240,16 @@ namespace SimsLegacy
         {
             bool animals = AnimalPage;
             bool chronicle = page == "chronicle";
-            bool showTreeActions = page != "library" && !chronicle;
+            bool studio = page == "studio";
+            bool showTreeActions = page != "library" && !chronicle && !studio;
             if (!tree.Sims.Any(s => s.Id == selected && s.IsAnimal() == animals)) selected = null;
             bool isTree = page == "tree" || animals;
             boardTitle.Text = animals ? "Древо животных" : "Семейное древо";
             board.Invalidate(true);
             profileTitle.Text = animals ? "Карточка животного" : "Карточка сима";
-            title.Text = chronicle ? "Хроника семьи" : page == "sims" ? "Все симы" : page == "library" ? "Мои династии" : tree.Title;
+            title.Text = studio ? "Фотостудия" : chronicle ? "Хроника семьи" : page == "sims" ? "Все симы" : page == "library" ? "Мои династии" : tree.Title;
             subtitle.Text = page == "library" ? "Локальная коллекция семейных деревьев" :
-                page == "sims" || chronicle ? tree.Title : String.IsNullOrWhiteSpace(tree.Author) ? "Династия The Sims 4" : "Династия The Sims 4  ·  " + tree.Author;
+                page == "sims" || chronicle || studio ? tree.Title : String.IsNullOrWhiteSpace(tree.Author) ? "Династия The Sims 4" : "Династия The Sims 4  ·  " + tree.Author;
             board.Visible = isTree; profile.Visible = isTree && !preview; alternative.Visible = !isTree;
             rename.Visible = isTree && !preview; add.Visible = showTreeActions && !preview;
             add.Text = animals ? "Добавить животное" : "Добавить сима";
@@ -235,13 +260,7 @@ namespace SimsLegacy
             undo.Enabled = undoStack.Count > 0; redo.Enabled = redoStack.Count > 0;
             previewButton.Text = preview ? "Редактор" : "Просмотр";
             previewButton.Glyph = preview ? "edit" : "eye";
-            foreach (var pair in new[] { Tuple.Create(treeNav, "tree"), Tuple.Create(animalNav, "animals"),
-                Tuple.Create(simNav, "sims"), Tuple.Create(chronicleNav, "chronicle"), Tuple.Create(libraryNav, "library") })
-            {
-                pair.Item1.Surface = page == pair.Item2 ? Theme.SidebarActive : Color.Transparent;
-                pair.Item1.ForeColor = page == pair.Item2 ? Theme.Lime : Theme.SidebarText;
-                pair.Item1.Invalidate();
-            }
+            HighlightPage(page);
             canvas.Preview = preview; canvas.Selected = selected;
             LayoutWindow();
             canvas.ShowTree(tree, fit, animals);
@@ -251,6 +270,7 @@ namespace SimsLegacy
                 (animals ? Plural(total, "животное", "животных", "животных") : Plural(total, "сим", "сима", "симов"));
             if (isTree && !preview) RefreshProfile();
             if (!isTree) RefreshAlternative();
+            if (!studio) ResetStudio();
         }
 
         private static string Plural(int count, string single, string few, string many)
@@ -407,6 +427,8 @@ namespace SimsLegacy
 
         private void Navigate(string next)
         {
+            if (page == "studio" && (next == "tree" || next == "animals"))
+                foreach (Control control in alternative.Controls.Cast<Control>().ToArray()) control.Dispose();
             page = next; preview = false; RefreshTree(next == "tree" || next == "animals");
         }
 
@@ -426,10 +448,10 @@ namespace SimsLegacy
             RefreshTree(true);
         }
 
-        private void Edit(string id, Sim related = null, string relation = null)
+        private async void Edit(string id, Sim related = null, string relation = null)
         {
             var existing = tree.Sims.FirstOrDefault(s => s.Id == id);
-            var result = Editors.SimCard(this, existing, tree, library.Trees, AnimalPage);
+            var result = await Editors.SimCard(this, existing, tree, library.Trees, AnimalPage);
             if (result == null) return;
             Change(() =>
             {
@@ -464,10 +486,10 @@ namespace SimsLegacy
             return new AppMenu();
         }
 
-        private void Relationships(Sim sim)
+        private async void Relationships(Sim sim)
         {
             using (var dialog = new RelationshipPicker(sim, tree, library.Trees))
-                if (dialog.ShowDialog(this) == DialogResult.OK && !dialog.Links.SequenceEqual(tree.Links))
+                if (await dialog.OpenAsync(this) == DialogResult.OK && !dialog.Links.SequenceEqual(tree.Links))
                     Change(() =>
                     {
                         tree.Sims.AddRange(dialog.NewMembers.Where(member => dialog.Links.Any(link => Family.Touches(link, member.Id))));
@@ -475,9 +497,9 @@ namespace SimsLegacy
                     }, true);
         }
 
-        private void DeleteSim(Sim sim)
+        private async void DeleteSim(Sim sim)
         {
-            if (AppNotice.Show(this, "Удалить карточку «" + sim.Name + "»? Её можно вернуть через «Мои династии → Резервные копии → Удалённые карточки».", Text,
+            if (await AppNotice.Present(this, "Удалить карточку «" + sim.Name + "»? Её можно вернуть через «Мои династии → Резервные копии → Удалённые карточки».", Text,
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             Change(() => CardTrash.Delete(tree, sim), false, "Карточка перемещена в удалённые");
         }
@@ -542,6 +564,15 @@ namespace SimsLegacy
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (activePage != null)
+            {
+                if (keyData == Keys.Escape || keyData == (Keys.Alt | Keys.Left))
+                {
+                    activePage.Finish(DialogResult.Cancel);
+                    return true;
+                }
+                return base.ProcessCmdKey(ref msg, keyData);
+            }
             switch (keyData)
             {
                 case Keys.Control | Keys.Z: History(false); return true;
@@ -558,6 +589,7 @@ namespace SimsLegacy
             if (disposing)
             {
                 autoImportTimer.Dispose();
+                screenshotTimer.Dispose();
                 if (simContextMenu != null) simContextMenu.Dispose();
                 if (importContextMenu != null) importContextMenu.Dispose();
                 if (exportContextMenu != null) exportContextMenu.Dispose();

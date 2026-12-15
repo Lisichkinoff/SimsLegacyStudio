@@ -19,7 +19,7 @@ namespace SimsLegacy
 
         private bool CanApplyAutoImport()
         {
-            return IsHandleCreated && !IsDisposed && !Disposing && !importing && !canvas.Capture &&
+            return IsHandleCreated && !IsDisposed && !Disposing && activePage == null && !importing && !canvas.Capture &&
                 IsWindowEnabled(Handle);
         }
 
@@ -48,11 +48,11 @@ namespace SimsLegacy
                 }
         }
 
-        private void ShowSettings()
+        private async void ShowSettings()
         {
             var settings = library.AutoImport;
             var target = AutoImportTarget(settings);
-            using (var dialog = new Dialog("Настройки", 615, 415))
+            using (var dialog = new Dialog("Настройки", 710, 415) { NavigationPage = true })
             {
                 var theme = dialog.Choice("Тема приложения", new object[] { "Светлая", "Тёмная" }, library.DarkTheme ? 1 : 0);
                 var enabled = dialog.Toggle("Автоматически добавлять новых симов", target != null && settings.Enabled);
@@ -61,10 +61,10 @@ namespace SimsLegacy
                 dialog.Note("Новые карточки появятся после сохранения игры. Карточки, которые уже в династии, можно редактировать вручную.", 51);
                 dialog.Add(Ui.Button("Выбрать сохранение и семью…", "folder", 271, 37, () =>
                 {
-                    dialog.DialogResult = DialogResult.Retry;
+                    dialog.Finish(DialogResult.Retry);
                 }));
 
-                var result = dialog.ShowDialog(this);
+                var result = await dialog.OpenAsync(this);
                 if (result != DialogResult.OK && result != DialogResult.Retry) return;
                 if (library.DarkTheme != (theme.SelectedIndex == 1)) ChangeTheme(theme.SelectedIndex == 1);
                 if (result == DialogResult.Retry || (enabled.Checked && target == null))
@@ -90,7 +90,7 @@ namespace SimsLegacy
         {
             if (importing) return;
             var previous = library.AutoImport;
-            string file = SelectGameSave(true, previous == null ? null : previous.FilePath);
+            string file = await SelectGameSave(true, previous == null ? null : previous.FilePath);
             if (file == null) return;
             if (!String.Equals(Path.GetExtension(file), ".save", StringComparison.OrdinalIgnoreCase))
             {
@@ -102,7 +102,7 @@ namespace SimsLegacy
             importing = true;
             status.Text = "Читаем семьи из сохранения…";
             GameSave game;
-            try { game = await Task.Run(() => GameSave.Open(file)); }
+            try { game = await RunWithProgress(status.Text, () => GameSave.Open(file)); }
             catch (Exception ex)
             {
                 status.Text = "Не удалось прочитать сохранение";
@@ -128,7 +128,7 @@ namespace SimsLegacy
                 var destination = dialog.Choice("Династия в приложении", new object[] { "Создать новую династию" }
                     .Concat(targets.Select(item => (object)item.Title)).ToArray(), targetIndex + 1);
                 var enabled = dialog.Toggle("Включить автоимпорт", enable);
-                if (dialog.ShowDialog(this) != DialogResult.OK)
+                if (await dialog.OpenAsync(this) != DialogResult.OK)
                 {
                     status.Text = "Настройка автоимпорта отменена";
                     return;

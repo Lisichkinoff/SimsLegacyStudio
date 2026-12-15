@@ -39,14 +39,20 @@ namespace SimsLegacy
                 }
                 string newVersion = update.Version.ToString(3);
                 status.Text = "Доступна версия " + newVersion;
-                if (AppNotice.Show(this, "Доступна версия " + newVersion +
+                await WaitForWorkspace();
+                if (IsDisposed || Disposing) return;
+                if (await AppNotice.Present(this, "Доступна версия " + newVersion +
                     ". Скачать обновление и перезапустить приложение?", "Обновления",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
 
                 downloadingUpdate = true;
                 status.Text = "Скачиваем обновление " + newVersion + "…";
                 installer = new UpdateInstaller(update);
-                try { await Task.Run(() => installer.Download()); }
+                try
+                {
+                    await Task.Run(() => installer.Download());
+                    await WaitForWorkspace();
+                }
                 finally { downloadingUpdate = false; }
                 pendingUpdate = installer;
                 Close();
@@ -55,7 +61,7 @@ namespace SimsLegacy
             {
                 if (IsDisposed || Disposing) return;
                 status.Text = "Не удалось проверить или скачать обновление";
-                if (manual || installer != null) ShowUpdateError(ex.Message);
+                if (manual || installer != null) ReportUpdateError(ex.Message);
                 else tips.SetToolTip(status, ex.Message);
             }
             finally
@@ -64,6 +70,12 @@ namespace SimsLegacy
                 if (installer != null && !IsDisposed) installer.Discard();
                 pendingUpdate = null;
             }
+        }
+
+        private async void ReportUpdateError(string message)
+        {
+            await WaitForWorkspace();
+            if (!IsDisposed && !Disposing) ShowUpdateError(message);
         }
 
         private bool StartUpdate()

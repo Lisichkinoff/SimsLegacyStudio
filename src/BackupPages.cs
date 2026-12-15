@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace SimsLegacy
@@ -45,7 +46,7 @@ namespace SimsLegacy
             }
         }
 
-        private void ShowBackups()
+        private async void ShowBackups()
         {
             if (importing) return;
             using (var dialog = new Dialog("Резервные копии", 650, 527, "Закрыть", null))
@@ -57,10 +58,10 @@ namespace SimsLegacy
                 message.Height = 32;
                 dialog.Add(message, 7);
                 var local = new FlowLayoutPanel { Height = 41, WrapContents = false };
-                var restore = Ui.Button("Восстановить выбранную", "undo", 216, 35, () =>
+                var restore = Ui.Button("Восстановить выбранную", "undo", 216, 35, async () =>
                 {
                     var copy = copies.SelectedItem as LibraryBackups.Copy;
-                    if (copy != null && RestoreLibrary(dialog, copy.Path, copy.ToString())) dialog.DialogResult = DialogResult.OK;
+                    if (copy != null && await RestoreLibrary(dialog, copy.Path, copy.ToString())) dialog.Finish(DialogResult.OK);
                 });
                 Action refresh = () =>
                 {
@@ -90,26 +91,26 @@ namespace SimsLegacy
                 dialog.Add(local, 5);
                 var files = new FlowLayoutPanel { Height = 41, WrapContents = false };
                 files.Controls.Add(Ui.Button("Сохранить копию в файл…", "export", 215, 35, () => ExportLibraryBackup(dialog)));
-                files.Controls.Add(Ui.Button("Восстановить из файла…", "folder", 212, 35, () =>
+                files.Controls.Add(Ui.Button("Восстановить из файла…", "folder", 212, 35, async () =>
                 {
-                    using (var picker = new OpenFileDialog { Title = "Выбрать резервную копию", Filter = BackupFilter })
-                        if (picker.ShowDialog(dialog) == DialogResult.OK && RestoreLibrary(dialog, picker.FileName, Path.GetFileName(picker.FileName)))
-                            dialog.DialogResult = DialogResult.OK;
+                    using (var picker = new FilePicker() { Title = "Выбрать резервную копию", Filter = BackupFilter })
+                        if (await picker.OpenAsync(dialog) == DialogResult.OK && await RestoreLibrary(dialog, picker.FileName, Path.GetFileName(picker.FileName)))
+                            dialog.Finish(DialogResult.OK);
                 }));
                 dialog.Add(files, 5);
                 dialog.Add(Ui.Button("Удалённые карточки…", "people", 200, 35, () => ShowDeletedCards(dialog)));
                 refresh();
-                dialog.ShowDialog(this);
+                await dialog.OpenAsync(this);
             }
         }
 
-        private void ExportLibraryBackup(Form owner)
+        private async void ExportLibraryBackup(Control owner)
         {
-            using (var picker = new SaveFileDialog { Title = "Сохранить копию библиотеки", Filter = BackupFilter,
+            using (var picker = new FilePicker(true) { Title = "Сохранить копию библиотеки", Filter = BackupFilter,
                 DefaultExt = LibraryBackups.Extension.TrimStart('.'), AddExtension = true,
                 FileName = "SimsLegacyStudio-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") })
             {
-                if (picker.ShowDialog(owner) != DialogResult.OK) return;
+                if (await picker.OpenAsync(owner) != DialogResult.OK) return;
                 try
                 {
                     if (String.Equals(Path.GetFullPath(picker.FileName), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
@@ -121,7 +122,7 @@ namespace SimsLegacy
             }
         }
 
-        private bool RestoreLibrary(Form owner, string file, string label)
+        private async Task<bool> RestoreLibrary(Control owner, string file, string label)
         {
             if (importing) return false;
             Library restored;
@@ -130,7 +131,7 @@ namespace SimsLegacy
             {
                 restored = Storage.ReadLibrary(file);
                 if (restored.Trees.Count == 0) throw new InvalidDataException("В копии нет ни одной династии.");
-                if (AppNotice.Show(owner, "Восстановить всю библиотеку из выбранной копии? Текущая библиотека будет сохранена отдельно.\n\n" + label,
+                if (await AppNotice.Present(owner, "Восстановить всю библиотеку из выбранной копии? Текущая библиотека будет сохранена отдельно.\n\n" + label,
                     "Восстановление библиотеки", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return false;
                 backups.Create("restore", Storage.Json(library));
                 snapshot = Storage.Json(restored);
@@ -155,7 +156,7 @@ namespace SimsLegacy
             return true;
         }
 
-        private void ShowDeletedCards(Form owner)
+        private async void ShowDeletedCards(Control owner)
         {
             using (var dialog = new Dialog("Удалённые карточки", 650, 462, "Закрыть", null))
             {
@@ -202,7 +203,7 @@ namespace SimsLegacy
                     restore.Enabled = list.SelectedIndex >= 0;
                 };
                 refresh();
-                dialog.ShowDialog(owner);
+                await dialog.OpenAsync(owner);
             }
         }
 

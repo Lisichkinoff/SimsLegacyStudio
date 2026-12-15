@@ -27,10 +27,10 @@ namespace SimsLegacy
             var editEntry = Ui.Button("Редактировать", "edit", 148, 40, () => EditChronicle((ChronicleEntry)list.SelectedItem));
             editEntry.Location = new Point(203, 17);
             alternative.Controls.Add(editEntry);
-            var removeEntry = Ui.Button("Удалить", "close", 104, 40, () =>
+            var removeEntry = Ui.Button("Удалить", "close", 104, 40, async () =>
             {
                 var entry = (ChronicleEntry)list.SelectedItem;
-                if (entry != null && AppNotice.Show(this, "Удалить событие «" + entry.Title + "»?", Text,
+                if (entry != null && await AppNotice.Present(this, "Удалить событие «" + entry.Title + "»?", Text,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     Change(() => tree.Chronicle.Remove(entry), false, "Событие удалено");
             });
@@ -108,7 +108,7 @@ namespace SimsLegacy
             return String.IsNullOrWhiteSpace(participant.Name) ? "Карточка удалена" : participant.Name;
         }
 
-        private void EditChronicle(ChronicleEntry existing)
+        private async void EditChronicle(ChronicleEntry existing)
         {
             string[] categories = { "Другое", "Рождение", "День рождения", "Свадьба", "Переезд", "Карьера", "Память" };
             var draft = existing == null ? new ChronicleEntry() : Storage.Parse<ChronicleEntry>(Storage.Json(existing));
@@ -159,10 +159,10 @@ namespace SimsLegacy
                     view.Enabled = remove.Enabled = !String.IsNullOrEmpty(draft.Screenshot);
                     attach.Text = view.Enabled ? "Заменить скриншот…" : "Прикрепить скриншот…";
                 };
-                attach.Click += (s, e) =>
+                attach.Click += async (s, e) =>
                 {
                     using (var picker = Ui.ImagePicker())
-                        if (picker.ShowDialog(dialog) == DialogResult.OK)
+                        if (await picker.OpenAsync(dialog) == DialogResult.OK)
                             try { draft.Screenshot = Photos.Import(picker.FileName, 1600); updateScreenshot(); }
                             catch (Exception ex) { AppNotice.Show(dialog, "Не удалось открыть скриншот. " + ex.Message); }
                 };
@@ -187,7 +187,7 @@ namespace SimsLegacy
                     draft.Description = description.Text.Trim();
                     draft.Participants = people.Where(p => checkedIds.Contains(p.SimId)).ToList();
                 };
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (await dialog.OpenAsync(this) != DialogResult.OK) return;
             }
 
             Change(() =>
