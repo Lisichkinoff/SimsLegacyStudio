@@ -26,7 +26,7 @@ try {
         "[assembly: System.Reflection.AssemblyVersion(`"$version.0`")]"
         "[assembly: System.Reflection.AssemblyFileVersion(`"$version.0`")]"
     ))
-    & $compiler /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 "/out:$destination" "/win32icon:$icon" /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:System.Security.dll $portraits $sources $versionSource
+    & $compiler /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 "/out:$destination" "/win32icon:$icon" /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.IO.Compression.dll $portraits $sources $versionSource
     if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)." }
 }
 finally {

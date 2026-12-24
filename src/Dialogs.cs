@@ -22,6 +22,7 @@ namespace SimsLegacy
         internal bool Busy, NavigationPage;
         internal Action Dismiss;
         internal Func<Task<bool>> CanAcceptAsync;
+        private Control workspace;
         public Action ValidateAndSave;
 
         public Dialog(string title, int width = 540, int height = 570, string accept = "Сохранить",
@@ -67,7 +68,8 @@ namespace SimsLegacy
         {
             heading.Text = AccessibleName = Text;
             var window = (MainWindow)owner.FindForm();
-            back.Visible = SaveButton.Visible = !Busy;
+            back.Visible = !Busy;
+            SaveButton.Visible = !Busy && workspace == null;
             window.Present(this);
             return completion.Task;
         }
@@ -86,9 +88,25 @@ namespace SimsLegacy
             if (SaveButton != null) Arrange();
         }
 
+        internal void SetWorkspace(Control content)
+        {
+            workspace = content;
+            body.Hide();
+            card.Controls.Add(content);
+            Arrange();
+        }
+
         private void Arrange()
         {
             int w = Math.Min(Width, PageWidth);
+            if (workspace != null)
+            {
+                heading.SetBounds(0, 0, Math.Max(1, Width - 118), 62);
+                back.Location = new Point(Width - back.Width, 13);
+                card.SetBounds(0, 68, Width, Height - 70);
+                workspace.SetBounds(18, 15, card.Width - 36, card.Height - 30);
+                return;
+            }
             int h = Math.Max(125, Math.Min(Height - 70, Math.Max(preferredHeight - 40, body.Controls.Count == 0 ? 0 :
                 body.Controls.Cast<Control>().Sum(c => c.Height + c.Margin.Vertical) + 99)));
             heading.SetBounds(0, 0, Math.Max(1, w - 118), 62);

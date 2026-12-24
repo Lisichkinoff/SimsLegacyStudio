@@ -62,7 +62,20 @@ namespace SimsLegacy
                 using (var window = new MainWindow(library, path, false))
                 {
                     window.TestStudio(folder, photos[1].Data, old);
-                    window.TestPages(folder);
+                    // Keep the WinForms synchronization context between asynchronous UI actions.
+                    using (var context = new ApplicationContext())
+                    {
+                        Exception failure = null;
+                        Control.CheckForIllegalCrossThreadCalls = true;
+                        window.BeginInvoke(new Action(() =>
+                        {
+                            try { window.TestPages(folder); }
+                            catch (Exception ex) { failure = ex; }
+                            finally { context.ExitThread(); }
+                        }));
+                        Application.Run(context);
+                        if (failure != null) throw failure;
+                    }
                 }
                 Require(Storage.ReadLibrary(path).Trees[1].Gallery.Single().Generation == 7, "auto-import survives save");
                 FamilyBook.Save("book.pdf", copy);
@@ -131,6 +144,7 @@ namespace SimsLegacy
                 Visible = true;
                 Application.DoEvents();
                 Navigate("tree");
+                TestMods(folder);
                 ClickPage(rail, "Настройки");
                 StudioSmoke.Require(activePage.Parent == this && activePage.Text == "Настройки" && !workspace.Visible && !CanApplyAutoImport(), "settings in main window");
                 Snapshot("settings");

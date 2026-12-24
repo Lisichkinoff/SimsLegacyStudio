@@ -16,61 +16,84 @@ namespace SimsLegacy
             using (var stream = File.Open(path, FileMode.Open, FileAccess.Read, share))
             using (var reader = new BinaryReader(stream))
             {
-                if (stream.Length < 96 || reader.ReadUInt32() != 0x46504244 || reader.ReadUInt32() != 2)
-                    throw new InvalidDataException("Выберите файл сохранения The Sims 4 в формате .save.");
-                stream.Position = 36;
-                uint count = reader.ReadUInt32();
-                uint oldOffset = reader.ReadUInt32();
-                uint indexSize = reader.ReadUInt32();
-                stream.Position = 64;
-                ulong offset = reader.ReadUInt64();
-                if (offset == 0) offset = oldOffset;
-                if (count == 0 || count > 1000000 || indexSize < 4 ||
-                    offset > (ulong)stream.Length || (ulong)indexSize > (ulong)stream.Length - offset)
-                    throw new InvalidDataException("Повреждён индекс сохранения.");
-                stream.Position = (long)offset;
-                long end = stream.Position + indexSize;
-                uint flags = reader.ReadUInt32();
-                if ((flags & ~7u) != 0) throw new InvalidDataException("Версия индекса сохранения не поддерживается.");
-                uint? type = (flags & 1) != 0 ? (uint?)reader.ReadUInt32() : null;
-                if ((flags & 2) != 0) reader.ReadUInt32();
-                if ((flags & 4) != 0) reader.ReadUInt32();
-                int entrySize = 28 - ((flags & 1) != 0 ? 4 : 0) -
-                    ((flags & 2) != 0 ? 4 : 0) - ((flags & 4) != 0 ? 4 : 0);
                 long total = 0;
-                for (int i = 0; i < count; i++)
+                foreach (var entry in Index(reader))
                 {
-                    if (end - stream.Position < entrySize) throw new InvalidDataException("Обрывается индекс сохранения.");
-                    uint resourceType = type ?? reader.ReadUInt32();
-                    if ((flags & 2) == 0) reader.ReadUInt32();
-                    if ((flags & 4) == 0) reader.ReadUInt32();
-                    reader.ReadUInt32();
-                    uint position = reader.ReadUInt32();
-                    uint packed = reader.ReadUInt32();
-                    uint size = reader.ReadUInt32();
-                    ushort compression = 0;
-                    if ((packed & ExtendedSize) != 0)
-                    {
-                        if (end - stream.Position < 4) throw new InvalidDataException("Обрывается индекс сохранения.");
-                        compression = reader.ReadUInt16();
-                        reader.ReadUInt16();
-                    }
-                    if (resourceType != SaveGameData || compression == 0xffe0) continue;
-                    packed &= ~ExtendedSize;
-                    total += Math.Max(size, packed);
-                    if (position < 96 || (long)position + packed > stream.Length || packed == 0 ||
-                        packed > MaxResource || size > MaxResource || total > MaxResource)
-                        throw new InvalidDataException("Данные сохранения повреждены или слишком велики.");
-                    long resume = stream.Position;
-                    stream.Position = position;
-                    var bytes = reader.ReadBytes((int)packed);
-                    stream.Position = resume;
-                    if (bytes.Length != packed) throw new InvalidDataException("Файл сохранения прочитан не полностью.");
-                    if (compression == 0xffff || compression == 0xfffe) bytes = RefPack(bytes, (int)size);
-                    else if (compression == 0x5a42) bytes = Inflate(bytes, (int)size);
-                    else if (compression != 0) throw new InvalidDataException("Тип сжатия сохранения не поддерживается.");
-                    yield return bytes;
+                    if (entry.Type != SaveGameData) continue;
+                    total += Math.Max(entry.Size, entry.Packed);
+                    if (total > MaxResource) throw new InvalidDataException("Слишком большой объём данных сохранения.");
+                    yield return entry.Read(reader, MaxResource);
                 }
+            }
+        }
+
+        internal struct Entry
+        {
+            internal uint Type, Group, Position, Packed, Size;
+            internal ulong Instance;
+            internal ushort Compression;
+
+            internal byte[] Read(BinaryReader reader, int limit)
+            {
+                var stream = reader.BaseStream;
+                if (Position < 96 || (long)Position + Packed > stream.Length ||
+                    Packed == 0 || Packed > limit || Size > limit)
+                    throw new InvalidDataException("Ресурс повреждён или слишком велик.");
+                long resume = stream.Position;
+                stream.Position = Position;
+                var bytes = reader.ReadBytes((int)Packed);
+                stream.Position = resume;
+                if (bytes.Length != Packed) throw new EndOfStreamException();
+                if (Compression == 0xffff || Compression == 0xfffe) return RefPack(bytes, (int)Size);
+                if (Compression == 0x5a42) return Inflate(bytes, (int)Size);
+                if (Compression != 0) throw new InvalidDataException("Тип сжатия не поддерживается.");
+                return bytes;
+            }
+        }
+
+        internal static IEnumerable<Entry> Index(BinaryReader reader)
+        {
+            var stream = reader.BaseStream;
+            if (stream.Length < 96 || reader.ReadUInt32() != 0x46504244 || reader.ReadUInt32() != 2)
+                throw new InvalidDataException("Файл не является пакетом The Sims 4 (DBPF).");
+            stream.Position = 36;
+            uint count = reader.ReadUInt32();
+            uint oldOffset = reader.ReadUInt32();
+            uint indexSize = reader.ReadUInt32();
+            stream.Position = 64;
+            ulong offset = reader.ReadUInt64();
+            if (offset == 0) offset = oldOffset;
+            if (count == 0 || count > 1000000 || indexSize < 4 ||
+                offset > (ulong)stream.Length || (ulong)indexSize > (ulong)stream.Length - offset)
+                throw new InvalidDataException("Повреждён индекс DBPF.");
+            stream.Position = (long)offset;
+            long end = stream.Position + indexSize;
+            uint flags = reader.ReadUInt32();
+            if ((flags & ~7u) != 0) throw new InvalidDataException("Версия индекса DBPF не поддерживается.");
+            uint? type = (flags & 1) != 0 ? (uint?)reader.ReadUInt32() : null;
+            uint? group = (flags & 2) != 0 ? (uint?)reader.ReadUInt32() : null;
+            uint? high = (flags & 4) != 0 ? (uint?)reader.ReadUInt32() : null;
+            int entrySize = 28 - ((flags & 1) != 0 ? 4 : 0) -
+                ((flags & 2) != 0 ? 4 : 0) - ((flags & 4) != 0 ? 4 : 0);
+            for (int i = 0; i < count; i++)
+            {
+                if (end - stream.Position < entrySize) throw new InvalidDataException("Обрывается индекс DBPF.");
+                uint resourceType = type ?? reader.ReadUInt32();
+                uint resourceGroup = group ?? reader.ReadUInt32();
+                ulong instance = ((ulong)(high ?? reader.ReadUInt32()) << 32) | reader.ReadUInt32();
+                uint position = reader.ReadUInt32();
+                uint packed = reader.ReadUInt32();
+                uint size = reader.ReadUInt32();
+                ushort compression = 0;
+                if ((packed & ExtendedSize) != 0)
+                {
+                    if (end - stream.Position < 4) throw new InvalidDataException("Обрывается индекс DBPF.");
+                    compression = reader.ReadUInt16();
+                    reader.ReadUInt16();
+                }
+                if (compression != 0xffe0)
+                    yield return new Entry { Type = resourceType, Group = resourceGroup, Instance = instance,
+                        Position = position, Packed = packed & ~ExtendedSize, Size = size, Compression = compression };
             }
         }
 

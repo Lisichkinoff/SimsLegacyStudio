@@ -18,6 +18,19 @@ In **Appearance** (`Оформление`), choose a portrait layout, background
 
 Editors, settings, appearance, help and file selection open inside the main window. Press **Назад**, **Esc** or **Alt + Left** to return without saving the current page. Nested pages preserve the previous form. Save changes to settings or appearance before switching sections in the sidebar. Use **Быстрый переход** or paste a folder path and press **Перейти**. Multi-file imports support **Ctrl**, **Shift** and **Ctrl+A**.
 
+## Mods
+
+Open **Моды** to scan the default Sims 4 Mods directory or select another folder with **Папка Mods**. The app scans `.package` and `.ts4script` files recursively, skipping reparse points. Use **Сканировать** after making external changes.
+
+- Search by name, folder, author or category. Click a column heading to sort by name, category or author. Edit inferred metadata in **Карточка**. The preview pane shows supported embedded thumbnails and matching PNG or JPEG files such as `Dress.preview.jpg`.
+- Use **Все моды** to filter SHA-256 duplicates, potential conflicts, read errors, disabled files and trash. **Подробности** lists matches. Shared resource keys or Python module paths can be intentional.
+- Close the game before changing files. **Отключить** adds `.disabled`. **Включить** reverses it. **В корзину** adds `.sls-trash` in place. Select **Корзина → Восстановить** to restore the previous state. Occupied names are never overwritten. Only files trashed in the app can be recovered here.
+- **Помощник 50/50** tests subsets of enabled files. Back up your save first. Reproduce the issue on a test save, exit without saving, then choose **Продолжить тест** to report the outcome or restore the original set. The test persists across restarts and uses `.sls-test` for temporary exclusions. Dependencies and multiple faulty files can mislead the test.
+- **Обновления → Проверить** checks MCCC, MC Woohoo and configured GitHub releases on request. The app recognizes the standard filenames for these two mods and Sims 4 Community Library. Set your installed version and optional GitHub source (`owner/repository`) under **Карточка**. Install updates manually.
+- **Найти моды** searches Mod The Sims, The Sims Resource and Sims 4 Updates together or individually. Pick a topic or enter a mod name. Common Russian terms are translated to English. The app combines listings and shows descriptions, authors and previews where available. A plus sign after the page count means you can load more. Select **Ещё моды** or the right arrow on the last loaded page to fetch the next results and jump to the first new page. Previously loaded pages retain their order. The app has no fixed page limit. Availability depends on each catalog. Select **Назад** to return to the same results page or **Открыть на сайте** to open the selected listing in your default browser.
+
+Settings, versions and test progress live in `%LOCALAPPDATA%\SimsLegacyStudio\mods.json`, separately from dynasty exports. The local scan does not upload files.
+
 ## Photo Studio
 
 Open a legacy and choose **Фотостудия**. Photos from profiles and the chronicle appear alongside imported pictures. Choose **Семейная книга PDF** here or in **Экспорт** to generate an illustrated A4 family book with biographies by generation, a chronological timeline and an album. Pages are images, so text cannot be selected in the PDF.

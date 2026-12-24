@@ -45,16 +45,17 @@ namespace SimsLegacy
             rail = new RoundedPanel(24) { BackColor = Theme.Sidebar };
             rail.Paint += PaintRail;
             Controls.Add(rail);
-            Nav("Семейное древо", "tree", () => Navigate("tree"), 21, "tree");
-            Nav("Древо животных", "paw", () => Navigate("animals"), 70, "animals");
-            Nav("Все симы", "people", () => Navigate("sims"), 119, "sims");
-            Nav("Хроника семьи", "chronicle", () => Navigate("chronicle"), 168, "chronicle");
-            Nav("Фотостудия", "photo", () => Navigate("studio"), 217, "studio");
-            Nav("Мои династии", "folder", () => Navigate("library"), 266, "library");
-            Nav("Оформление", "spark", () => Editors.Appearance(this, tree, a => Change(a)), 327);
-            Nav("Настройки", "tune", ShowSettings, 373);
-            Nav("Справка", "help", Help, 419);
-            updatesNav = Nav("Обновления", "import", () => ShowUpdatesMenu(updatesNav), 465);
+            Nav("Семейное древо", "tree", () => Navigate("tree"), 12, "tree");
+            Nav("Древо животных", "paw", () => Navigate("animals"), 58, "animals");
+            Nav("Все симы", "people", () => Navigate("sims"), 104, "sims");
+            Nav("Хроника семьи", "chronicle", () => Navigate("chronicle"), 150, "chronicle");
+            Nav("Фотостудия", "photo", () => Navigate("studio"), 196, "studio");
+            Nav("Мои династии", "folder", () => Navigate("library"), 242, "library");
+            Nav("Моды", "gem", ShowMods, 288);
+            Nav("Оформление", "spark", () => Editors.Appearance(this, tree, a => Change(a)), 343);
+            Nav("Настройки", "tune", ShowSettings, 389);
+            Nav("Справка", "help", Help, 435);
+            updatesNav = Nav("Обновления", "import", () => ShowUpdatesMenu(updatesNav), 481);
             masthead = new Panel { BackColor = Theme.Paper };
             Controls.Add(masthead);
             title = Ui.Label("", 35, Theme.Ink, true);
@@ -155,8 +156,8 @@ namespace SimsLegacy
             using (var minor = Theme.Font(11))
             using (var division = new Pen(Color.FromArgb(50, 93, 117)))
             {
-                g.DrawLine(division, 20, 317, rail.Width - 20, 317);
-                if (rail.Height < 585) return;
+                g.DrawLine(division, 20, 337, rail.Width - 20, 337);
+                if (rail.Height < 610) return;
                 g.DrawLine(division, 20, rail.Height - 69, rail.Width - 20, rail.Height - 69);
                 Theme.Icon(g, "check", new RectangleF(23, rail.Height - 49, 17, 17), Theme.Lime);
                 Theme.Text(g, "Локальная библиотека", minor, Theme.SidebarText, new RectangleF(47, rail.Height - 54, 155, 26));
