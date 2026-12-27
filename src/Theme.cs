@@ -15,15 +15,16 @@ namespace SimsLegacy
         private const int DefaultTreeBackground = 0xEAF7FE;
         private const string DefaultTreeAccent = "#2B7EAB";
         public static bool Dark { get; set; }
+        private static bool lavender;
         public static Color Ink { get { return Choose(0x183148, 0xE3EDF6); } }
         public static Color Muted { get { return Choose(0x51697D, 0xA8BDCE); } }
-        public static Color Paper { get { return Choose(0xF0F7FC, 0x111C28); } }
+        public static Color Paper { get { return lavender ? Choose(0xF6F2FB, 0x201B2C) : Choose(0xF0F7FC, 0x111C28); } }
         public static Color White { get { return Choose(0xFFFFFF, 0x1A2A39); } }
         public static Color Line { get { return Choose(0xD3E4F0, 0x354E62); } }
-        public static Color Green { get { return Choose(0x106F4A, 0x8CDCB4); } }
-        public static Color SoftGreen { get { return Choose(0xE2F8E9, 0x203C36); } }
-        public static Color Sidebar { get { return Choose(0x0F2F4D, 0x0D1622); } }
-        public static Color SidebarActive { get { return Choose(0x29516C, 0x23394C); } }
+        public static Color Green { get { return lavender ? Choose(0x69458D, 0xD5BBEF) : Choose(0x106F4A, 0x8CDCB4); } }
+        public static Color SoftGreen { get { return lavender ? Choose(0xEDE5F9, 0x38304D) : Choose(0xE2F8E9, 0x203C36); } }
+        public static Color Sidebar { get { return lavender ? Choose(0x392D56, 0x1B1428) : Choose(0x0F2F4D, 0x0D1622); } }
+        public static Color SidebarActive { get { return lavender ? Choose(0x59407A, 0x49365D) : Choose(0x29516C, 0x23394C); } }
         public static Color SidebarText { get { return Choose(0xDBEAF5, 0xCEDDE9); } }
         public static Color Lime { get { return Color.FromArgb(193, 250, 107); } }
         public static Color Danger { get { return Choose(0xA7333F, 0xF5A2AE); } }
@@ -31,7 +32,7 @@ namespace SimsLegacy
         public static Color TreeAccent { get { return Choose(0x2B7EAB, 0x76BDE0); } }
         public static Color ProfileGradientTop { get { return Choose(0xD7F0FD, 0x243A4B); } }
         public static Color ProfileGradientBottom { get { return Choose(0xEAFBDF, 0x213E37); } }
-        public static Color RailGradient { get { return Choose(0x114358, 0x162936); } }
+        public static Color RailGradient { get { return lavender ? Choose(0x674F80, 0x332448) : Choose(0x114358, 0x162936); } }
 
         private static Color Rgb(int value) { return Color.FromArgb(unchecked((int)0xFF000000) | value); }
         private static Color Choose(int light, int dark) { return Rgb(Dark ? dark : light); }
@@ -41,11 +42,12 @@ namespace SimsLegacy
             return new[] { Ink, Muted, Paper, White, Line, Green, SoftGreen, Sidebar, SidebarActive, SidebarText, Danger };
         }
 
-        internal static void Apply(Form form, bool dark)
+        internal static void Apply(Form form, bool dark, bool violet = false)
         {
-            if (Dark == dark) return;
+            if (Dark == dark && lavender == violet) return;
             var previous = InterfaceColors();
             Dark = dark;
+            lavender = violet;
             var current = InterfaceColors();
             var map = new Dictionary<int, Color>();
             for (int i = 0; i < previous.Length; i++) map.Add(previous[i].ToArgb(), current[i]);
@@ -123,12 +125,12 @@ namespace SimsLegacy
 
         public static Font Font(float size, FontStyle style = FontStyle.Regular)
         {
-            return new Font("Segoe UI", size, style, GraphicsUnit.Pixel);
+            return new Font("Segoe UI", size * Interface.Scale, style, GraphicsUnit.Pixel);
         }
 
         public static Font Display(float size)
         {
-            return new Font("Segoe UI", size, FontStyle.Bold, GraphicsUnit.Pixel);
+            return new Font("Segoe UI", size * Interface.Scale, FontStyle.Bold, GraphicsUnit.Pixel);
         }
 
         public static Color ColorOr(string value, Color fallback)
@@ -183,6 +185,10 @@ namespace SimsLegacy
             {
                 switch (icon)
                 {
+                    case "home":
+                        g.DrawLines(p, new[] { new Point(2, 11), new Point(12, 3), new Point(22, 11) });
+                        g.DrawLines(p, new[] { new Point(5, 10), new Point(5, 21), new Point(19, 21), new Point(19, 10) });
+                        g.DrawRectangle(p, 10, 14, 4, 7); break;
                     case "gem":
                         using (var light = new SolidBrush(Color.FromArgb(220, 255, 153)))
                         using (var dark = new SolidBrush(Color.FromArgb(49, 154, 82)))
@@ -360,18 +366,19 @@ namespace SimsLegacy
             if (fill != Color.Transparent) Theme.Fill(g, fill, box, radius);
             if (Stroke != Color.Transparent) Theme.Border(g, Stroke, box, radius);
             if (Focused && ShowFocusCues) Theme.Border(g, Theme.Green, RectangleF.Inflate(box, -3, -3), radius - 3);
+            string caption = Interface.T(Text);
             if (String.IsNullOrEmpty(Glyph))
             {
                 if (TrailingGlyph != null)
                     Theme.Icon(g, TrailingGlyph, new RectangleF(Width - 28, (Height - 16) / 2f, 16, 16), ink);
-                Theme.Text(g, Text, Font, ink, AlignLeft ? new RectangleF(13, 0, Width - (TrailingGlyph == null ? 22 : 43), Height) : ClientRectangle,
+                Theme.Text(g, caption, Font, ink, AlignLeft ? new RectangleF(13, 0, Width - (TrailingGlyph == null ? 22 : 43), Height) : ClientRectangle,
                     AlignLeft ? StringAlignment.Near : StringAlignment.Center);
                 return;
             }
-            int textWidth = String.IsNullOrEmpty(Text) ? 0 : (int)Math.Ceiling(g.MeasureString(Text, Font).Width);
+            int textWidth = String.IsNullOrEmpty(Text) ? 0 : (int)Math.Ceiling(g.MeasureString(caption, Font).Width);
             int left = AlignLeft ? 13 : Math.Max(4, (Width - (textWidth > 0 ? textWidth + 24 : 18)) / 2);
             Theme.Icon(g, Glyph, new RectangleF(left, (Height - 18) / 2f, 18, 18), ink);
-            if (textWidth > 0) Theme.Text(g, Text, Font, ink, new RectangleF(left + 25, 0, Width - left - 29, Height));
+            if (textWidth > 0) Theme.Text(g, caption, Font, ink, new RectangleF(left + 25, 0, Width - left - 29, Height));
         }
     }
 
@@ -414,6 +421,7 @@ namespace SimsLegacy
     {
         private static readonly Dictionary<int, Image> Embedded = new Dictionary<int, Image>();
         private static readonly Dictionary<string, Image> User = new Dictionary<string, Image>();
+        private static long cachedPixels;
 
         public static Image Read(string value, bool keep = false)
         {
@@ -422,20 +430,25 @@ namespace SimsLegacy
             if (!keep && User.TryGetValue(value, out image)) return image;
             try
             {
-                using (var stream = new MemoryStream(Convert.FromBase64String(value)))
+                using (var stream = new MemoryStream(LibraryStore.Bytes(value)))
                 using (var original = Image.FromStream(stream))
                     image = new Bitmap(original);
                 if (keep) return image;
-                if (User.Count >= 96)
+                if (User.Count >= 96 || cachedPixels + (long)image.Width * image.Height > 24000000)
                 {
                     foreach (var cached in User.Values) cached.Dispose();
                     User.Clear();
+                    cachedPixels = 0;
                 }
+                cachedPixels += (long)image.Width * image.Height;
                 User.Add(value, image);
                 return image;
             }
             catch (ArgumentException) { return null; }
             catch (FormatException) { return null; }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+            catch (InvalidDataException) { return null; }
             catch (OutOfMemoryException) { return null; }
         }
 

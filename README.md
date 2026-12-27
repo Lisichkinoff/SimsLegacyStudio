@@ -2,7 +2,7 @@
 
 [Русская версия](README.ru.md)
 
-Sims Legacy Studio is a Windows family tree editor for The Sims 4. Build a legacy across generations, keep a family chronicle, and import Sims and their relationships from your saves. The app stores your library locally. The current interface is in Russian, so this guide includes the Russian labels you’ll see on screen.
+Sims Legacy Studio is a Windows family tree editor for The Sims 4. Build a legacy across generations, keep a family chronicle, and import Sims and their relationships from your saves. The app stores your library locally. The default interface is Russian. Settings includes an English beta for navigation and common controls. Some dialogs and descriptions remain in Russian.
 
 ## Getting started
 
@@ -13,6 +13,10 @@ Sims Legacy Studio is a Windows family tree editor for The Sims 4. Build a legac
 Open **Pet Family Tree** (`Древо животных`) to add pets manually, record their relatives, and link them to their owners. Select a small pet portrait next to a Sim to jump to that pet’s profile on its tree.
 
 In **Appearance** (`Оформление`), choose a portrait layout, background color or image, connector color, and whether to show the grid and labels. Switch between light and dark modes under **Settings** (`Настройки`) → **App Theme** (`Тема приложения`).
+
+## Home
+
+Continue the active legacy, open recent events and photos, or check profiles for possible duplicates, missing data and contradictory relationships. The mod summary comes from the last scan and tracked release checks. Choose the game executable on first launch. Settings includes a lavender palette, a compact sidebar and 90–110% scaling for text and selected controls.
 
 ## Single-window navigation
 
@@ -31,6 +35,12 @@ Open **Моды** to scan the default Sims 4 Mods directory or select another fo
 
 Settings, versions and test progress live in `%LOCALAPPDATA%\SimsLegacyStudio\mods.json`, separately from dynasty exports. The local scan does not upload files.
 
+### Mod tools
+
+Use Ctrl or Shift to select multiple files and toggle them together. Use **Инструменты** for named profiles with optional save-slot links, bookmarks saved from search results, category or author folders, scan history, post-patch review and full Mods backups. Profiles are applied manually and disable files outside the selected set. Dependency checks cover known MCCC modules and required filenames entered in the mod card. LastException matches are troubleshooting leads. Confirm patch compatibility with the creator before marking files as reviewed.
+
+Open **CC-галерея** for a paged gallery. On an imported Sim’s profile, use **CC из сохранения** and select a save. The lookup matches the game ID and outfit part IDs to CASP resources in installed packages. Multiple matching files are marked **(?)**. Results can include overrides and disabled packages. They do not establish which file the game loaded.
+
 ## Photo Studio
 
 Open a legacy and choose **Фотостудия**. Photos from profiles and the chronicle appear alongside imported pictures. Choose **Семейная книга PDF** here or in **Экспорт** to generate an illustrated A4 family book with biographies by generation, a chronological timeline and an album. Pages are images, so text cannot be selected in the PDF.
@@ -38,7 +48,7 @@ Open a legacy and choose **Фотостудия**. Photos from profiles and the 
 - Use **Добавить фото** to import multiple files into a legacy and optionally assign a generation. The app stores JPEG copies up to 1600 pixels on the longest side and leaves original files in place.
 - To capture new screenshots, enable **Автоимпорт** and select a folder, a destination legacy and an optional generation. The app checks that folder every five seconds while running, even if you open another legacy. Existing files at setup time and subfolders are skipped. **Найти дубли** lists identical pictures in this legacy and can check a folder for byte-identical files using SHA-256.
 - Click a photo, select a character and click their position to place a pin. Use **Отметки** to edit captions, album membership, generation and participants. Filters let you find photos by album, generation and character.
-- Check photos in order, then choose **В альбом** to create or expand a named album. Filter by album, select all and choose **Альбом PDF** to export. Tagged or collected profile and chronicle images are stored as independent copies. Studio data is included in backups and `.simslegacy` exports and counts toward the library size limit.
+- Check photos in order, then choose **В альбом** to create or expand a named album. Filter by album, select all and choose **Альбом PDF** to export. Tagged or collected profile and chronicle images are stored as independent copies. Backups and .simslegacy exports include studio images. Images are stored separately from local JSON.
 - **Коллаж, пост, комикс** previews and saves a PNG collage, square post, portrait post or story with up to nine photos. For comics, select up to six photos and enter a speaker and dialogue for each panel.
 
 ## Import from a Sims 4 save
@@ -74,7 +84,9 @@ Open **Family Chronicle** (`Хроника семьи`) → **Add Event** (`До
 - **Restore a deleted Sim or pet.** Under **Backups** (`Резервные копии`) → **Deleted Profiles** (`Удалённые карточки`), restore an individual profile with its photos and any relationships that still fit the current tree. A relationship between two deleted profiles can return once you restore both.
 - **Recover a missing or damaged library.** At startup, the app offers to restore the most recent usable local backup if it cannot find or open the library file.
 
-The library is stored in `%LOCALAPPDATA%\SimsLegacyStudio\library.json`. Automatic backups are stored in `%LOCALAPPDATA%\SimsLegacyStudio\backups`. The app keeps up to seven daily copies and up to ten copies made before manual imports, legacy deletions, or restores. Manual backups are kept indefinitely.
+Close the game before backing up or restoring game files. **Главная → Слоты игры** backs up one or all primary save files and restores a single slot. **Моды → Инструменты → Резервные копии Mods** restores the entire selected folder. Current files are backed up first and the former Mods folder is also retained beside the replacement as `.old-…`. Allow enough disk space. These separate backups live in `%LOCALAPPDATA%\SimsLegacyStudio\game-backups`.
+
+Starting with 1.10, `%LOCALAPPDATA%\SimsLegacyStudio\library.json` indexes individual revisions in `library.json.trees` and photos in `photos`. The original JSON is kept as `library.json.pre-1.10` on migration. Use the self-contained project or backup files for transfers. They require 1.10 or later. Legacy JSON remains readable. Automatic backups are stored in `%LOCALAPPDATA%\SimsLegacyStudio\backups`. The app keeps up to seven daily copies and up to ten copies made before manual imports, legacy deletions, or restores. Manual backups are kept indefinitely.
 
 ## Updates
 

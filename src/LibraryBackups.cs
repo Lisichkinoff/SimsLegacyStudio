@@ -59,22 +59,22 @@ namespace SimsLegacy
             return copies.OrderByDescending(copy => copy.Created).ToArray();
         }
 
-        internal void CreateDaily(DateTime now, Func<string> snapshot)
+        internal void CreateDaily(DateTime now, Library snapshot)
         {
             if (!List().Any(copy => copy.Kind == "daily" && copy.Created.Date == now.Date))
-                Create("daily", snapshot(), now);
+                Create("daily", snapshot, now);
         }
 
-        internal void Create(string kind, string snapshot)
+        internal void Create(string kind, Library snapshot)
         {
             Create(kind, snapshot, DateTime.Now);
         }
 
-        private void Create(string kind, string snapshot, DateTime now)
+        private void Create(string kind, Library snapshot, DateTime now)
         {
             Directory.CreateDirectory(folder);
             string name = now.ToString(StampFormat, CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N") + "-" + kind;
-            Storage.Write(Path.Combine(folder, name + Extension), snapshot);
+            LibraryStore.Export(Path.Combine(folder, name + Extension), snapshot);
             if (kind == "manual") return;
             try
             {

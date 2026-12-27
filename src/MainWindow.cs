@@ -19,18 +19,22 @@ namespace SimsLegacy
         private readonly ActionButton updatesNav;
         private readonly FamilyCanvas canvas;
         private readonly ToolTip tips = Ui.Hints();
-        private readonly List<string> undoStack = new List<string>(), redoStack = new List<string>();
+        private readonly List<byte[]> undoStack = new List<byte[]>(), redoStack = new List<byte[]>();
         private ContextMenuStrip simContextMenu, importContextMenu, exportContextMenu;
         private Dynasty tree;
-        private string selected, page = "tree";
+        private string selected, page = "home";
         private bool preview, dirty, importing;
+        private int RailEnd { get { return library.CompactMenu ? 104 : 34 + (int)(212 * Interface.Scale); } }
         private bool AnimalPage { get { return page == "animals"; } }
 
         public MainWindow(Library value, string storagePath, bool loadedFromDisk) : base(true, false)
         {
             library = value; path = storagePath;
             backups = new LibraryBackups(path);
-            Theme.Apply(this, library.DarkTheme);
+            LibraryStore.Configure(path);
+            foreach (var item in library.Trees) LibraryStore.Prepare(item);
+            Theme.Apply(this, library.DarkTheme, library.Lavender);
+            Interface.Apply(library);
             tree = library.Trees.FirstOrDefault(t => t.Id == library.Active) ?? library.Trees[0];
             selected = tree.Sims.FirstOrDefault(s => s.Role == "Наследница") != null
                 ? tree.Sims.First(s => s.Role == "Наследница").Id : null;
@@ -45,20 +49,21 @@ namespace SimsLegacy
             rail = new RoundedPanel(24) { BackColor = Theme.Sidebar };
             rail.Paint += PaintRail;
             Controls.Add(rail);
-            Nav("Семейное древо", "tree", () => Navigate("tree"), 12, "tree");
-            Nav("Древо животных", "paw", () => Navigate("animals"), 58, "animals");
-            Nav("Все симы", "people", () => Navigate("sims"), 104, "sims");
-            Nav("Хроника семьи", "chronicle", () => Navigate("chronicle"), 150, "chronicle");
-            Nav("Фотостудия", "photo", () => Navigate("studio"), 196, "studio");
-            Nav("Мои династии", "folder", () => Navigate("library"), 242, "library");
-            Nav("Моды", "gem", ShowMods, 288);
-            Nav("Оформление", "spark", () => Editors.Appearance(this, tree, a => Change(a)), 343);
-            Nav("Настройки", "tune", ShowSettings, 389);
-            Nav("Справка", "help", Help, 435);
-            updatesNav = Nav("Обновления", "import", () => ShowUpdatesMenu(updatesNav), 481);
+            Nav("Главная", "home", () => Navigate("home"), "home");
+            Nav("Семейное древо", "tree", () => Navigate("tree"), "tree");
+            Nav("Древо животных", "paw", () => Navigate("animals"), "animals");
+            Nav("Все симы", "people", () => Navigate("sims"), "sims");
+            Nav("Хроника семьи", "chronicle", () => Navigate("chronicle"), "chronicle");
+            Nav("Фотостудия", "photo", () => Navigate("studio"), "studio");
+            Nav("Мои династии", "folder", () => Navigate("library"), "library");
+            Nav("Моды", "gem", ShowMods);
+            Nav("Оформление", "spark", () => Editors.Appearance(this, tree, a => Change(a)));
+            Nav("Настройки", "tune", ShowSettings);
+            Nav("Справка", "help", Help);
+            updatesNav = Nav("Обновления", "import", () => ShowUpdatesMenu(updatesNav));
             masthead = new Panel { BackColor = Theme.Paper };
             Controls.Add(masthead);
-            title = Ui.Label("", 35, Theme.Ink, true);
+            title = Ui.Label("", 32, Theme.Ink, true);
             subtitle = Ui.Label("", 14, Theme.Muted);
             masthead.Controls.Add(title); masthead.Controls.Add(subtitle);
             rename = Header("", "edit", "О династии и её авторе", 39, () => Editors.Metadata(this, tree, a => Change(a)));
@@ -102,7 +107,7 @@ namespace SimsLegacy
             profileTitle = Ui.Label("Карточка сима", 14, Theme.Ink, false, true);
             statusBar = new Panel { BackColor = Theme.Paper };
             Controls.Add(statusBar);
-            status = Ui.Label("Изменения сохраняются автоматически", 12, Theme.Muted);
+            status = Ui.Label(Interface.T("Изменения сохраняются автоматически"), 12, Theme.Muted);
             count = Ui.Label("", 12, Theme.Muted);
             count.TextAlign = ContentAlignment.MiddleRight;
             statusBar.Controls.Add(status); statusBar.Controls.Add(count);
@@ -133,7 +138,7 @@ namespace SimsLegacy
             Shown += (s, e) =>
             {
                 if (!TopLevel) return;
-                if (loadedFromDisk) TryDailyBackup(() => Storage.Json(library));
+                if (loadedFromDisk) TryDailyBackup();
                 CheckUpdates(false);
                 UpdateAutoImportTimer();
                 screenshotTimer.Start();
@@ -147,24 +152,24 @@ namespace SimsLegacy
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            if (rail.Height > 430)
+            if (rail.Height > 587)
             {
-                var lower = new Rectangle(0, 425, rail.Width, rail.Height - 425);
+                var lower = new Rectangle(0, 580, rail.Width, rail.Height - 580);
                 using (var gradient = new LinearGradientBrush(lower, Theme.Sidebar, Theme.RailGradient, 90f))
                     g.FillRectangle(gradient, lower);
             }
             using (var minor = Theme.Font(11))
             using (var division = new Pen(Color.FromArgb(50, 93, 117)))
             {
-                g.DrawLine(division, 20, 337, rail.Width - 20, 337);
-                if (rail.Height < 610) return;
+                if (library.CompactMenu) return;
+                if (rail.Height < 650) return;
                 g.DrawLine(division, 20, rail.Height - 69, rail.Width - 20, rail.Height - 69);
                 Theme.Icon(g, "check", new RectangleF(23, rail.Height - 49, 17, 17), Theme.Lime);
-                Theme.Text(g, "Локальная библиотека", minor, Theme.SidebarText, new RectangleF(47, rail.Height - 54, 155, 26));
+                Theme.Text(g, Interface.T("Локальная библиотека"), minor, Theme.SidebarText, new RectangleF(47, rail.Height - 54, 155, 26));
             }
         }
 
-        private ActionButton Nav(string label, string icon, Action run, int y, string key = null)
+        private ActionButton Nav(string label, string icon, Action run, string key = null)
         {
             var button = Ui.Button(label, icon, 184, 43, () =>
             {
@@ -175,8 +180,8 @@ namespace SimsLegacy
                 }
                 run();
             });
+            button.AccessibleName = label;
             button.Tag = key ?? label;
-            button.Location = new Point(14, y);
             button.AlignLeft = true; button.Surface = Color.Transparent; button.Stroke = Color.Transparent; button.ForeColor = Theme.SidebarText;
             rail.Controls.Add(button);
             return button;
@@ -203,8 +208,18 @@ namespace SimsLegacy
         private void LayoutWindow()
         {
             LayoutPage();
-            int left = 246, w = ClientSize.Width - left - 19;
-            rail.SetBounds(15, CaptionHeight + 12, 212, ClientSize.Height - CaptionHeight - 27); rail.Invalidate();
+            int left = RailEnd, w = ClientSize.Width - left - 19;
+            rail.SetBounds(15, CaptionHeight + 12, left - 34, ClientSize.Height - CaptionHeight - 27);
+            int step = Math.Min((int)(47 * Interface.Scale), (rail.Height - (rail.Height >= 650 ? 82 : 16)) / rail.Controls.Count), at = 8;
+            foreach (var b in rail.Controls.OfType<ActionButton>())
+            {
+                b.SetBounds(12, at, rail.Width - 24, step - 2);
+                b.Text = library.CompactMenu ? "" : b.AccessibleName;
+                b.AlignLeft = !library.CompactMenu;
+                tips.SetToolTip(b, Interface.T(b.AccessibleName));
+                at += step;
+            }
+            rail.Invalidate();
             masthead.SetBounds(left, CaptionHeight + 1, w, 108);
             bool narrow = w < 920;
             int y = narrow ? 68 : 43;
@@ -213,11 +228,12 @@ namespace SimsLegacy
             import.Location = new Point(export.Left - import.Width - 7, y);
             gameImport.Location = new Point(import.Left - gameImport.Width - 7, y);
             rename.Location = new Point(Math.Max(4, gameImport.Left - 46), y);
-            bool headerOnly = page == "library" || page == "chronicle" || page == "studio";
+            bool headerOnly = page == "home" || page == "library" || page == "chronicle" || page == "studio";
             int textWidth = headerOnly || narrow ? w : preview ? export.Left - 10 : rename.Left - 9;
             title.SetBounds(0, narrow ? 8 : 21, Math.Max(100, textWidth), 47);
             subtitle.SetBounds(2, narrow ? 53 : 69, headerOnly ? w : Math.Max(180, rename.Left - 10), narrow ? 19 : 25);
-            int top = CaptionHeight + (narrow ? 128 : 109);
+            int top = CaptionHeight + (page == "home" ? 89 : narrow ? 128 : 109);
+            if (page == "home") { title.Top = 1; subtitle.Top = 50; }
             masthead.Height = top - masthead.Top - 4;
             int h = ClientSize.Height - top - 41;
             workspace.SetBounds(left, top, w, h);
@@ -242,15 +258,19 @@ namespace SimsLegacy
             bool animals = AnimalPage;
             bool chronicle = page == "chronicle";
             bool studio = page == "studio";
-            bool showTreeActions = page != "library" && !chronicle && !studio;
+            bool showTreeActions = page != "home" && page != "library" && !chronicle && !studio;
             if (!tree.Sims.Any(s => s.Id == selected && s.IsAnimal() == animals)) selected = null;
             bool isTree = page == "tree" || animals;
             boardTitle.Text = animals ? "Древо животных" : "Семейное древо";
             board.Invalidate(true);
             profileTitle.Text = animals ? "Карточка животного" : "Карточка сима";
-            title.Text = studio ? "Фотостудия" : chronicle ? "Хроника семьи" : page == "sims" ? "Все симы" : page == "library" ? "Мои династии" : tree.Title;
-            subtitle.Text = page == "library" ? "Локальная коллекция семейных деревьев" :
+            title.Text = page == "home" ? Interface.T("Добро пожаловать в Sims Legacy Studio!") : studio ? "Фотостудия" : chronicle ? "Хроника семьи" : page == "sims" ? "Все симы" : page == "library" ? "Мои династии" : tree.Title;
+            subtitle.Text = page == "home" ? Interface.T("Обзор активной династии") : page == "library" ? "Локальная коллекция семейных деревьев" :
                 page == "sims" || chronicle || studio ? tree.Title : String.IsNullOrWhiteSpace(tree.Author) ? "Династия The Sims 4" : "Династия The Sims 4  ·  " + tree.Author;
+            if (!isTree) title.Text = Interface.T(title.Text);
+            if (page == "library") subtitle.Text = Interface.T(subtitle.Text);
+            boardTitle.Text = Interface.T(boardTitle.Text);
+            profileTitle.Text = Interface.T(profileTitle.Text);
             board.Visible = isTree; profile.Visible = isTree && !preview; alternative.Visible = !isTree;
             rename.Visible = isTree && !preview; add.Visible = showTreeActions && !preview;
             add.Text = animals ? "Добавить животное" : "Добавить сима";
@@ -269,6 +289,7 @@ namespace SimsLegacy
             count.Text = chronicle ? Plural(tree.Chronicle.Count, "событие", "события", "событий") :
                 Plural(canvas.Generations, "поколение", "поколения", "поколений") + "  ·  " +
                 (animals ? Plural(total, "животное", "животных", "животных") : Plural(total, "сим", "сима", "симов"));
+            if (page == "home") count.Text = "";
             if (isTree && !preview) RefreshProfile();
             if (!isTree) RefreshAlternative();
             if (!studio) ResetStudio();
@@ -277,6 +298,9 @@ namespace SimsLegacy
         private static string Plural(int count, string single, string few, string many)
         {
             int one = count % 10, two = count % 100;
+            if (Interface.EnglishMode)
+                return count + " " + (single == "поколение" ? "generation" : single == "сим" ? "Sim" :
+                    single == "животное" ? "pet" : single == "событие" ? "event" : "item") + (count == 1 ? "" : "s");
             return count + " " + (two >= 11 && two <= 14 ? many : one == 1 ? single : one >= 2 && one <= 4 ? few : many);
         }
 
@@ -361,7 +385,9 @@ namespace SimsLegacy
             relationButton.Location = new Point(editWidth + 6, 0);
             actions.Controls.Add(editProfile);
             actions.Controls.Add(relationButton);
-            row(actions, 15);
+            row(actions, 10);
+            if (!animal && !String.IsNullOrEmpty(sim.GameId))
+                row(Ui.Button("CC из сохранения", "gem", width, 35, () => OpenMods(sim)), 10);
             var relations = tree.Links.Where(link => Family.Touches(link, sim.Id) && (Family.IsFormer(link.Kind) || link.Kind == "owner"))
                 .ToLookup(link => Family.IsFormer(link.Kind) ? "Бывшие партнёры" : animal ? "Хозяева" : "Питомцы");
             var members = tree.Sims.ToDictionary(member => member.Id);
@@ -389,7 +415,7 @@ namespace SimsLegacy
             }
             if (!String.IsNullOrWhiteSpace(sim.Traits))
             {
-                var label = Ui.Label("Черты характера", 12, Theme.Muted, false, true);
+                var label = Ui.Label(Interface.T("Черты характера"), 12, Theme.Muted, false, true);
                 label.Height = 22; row(label, 4);
                 var chips = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MaximumSize = new Size(width, 0), WrapContents = true };
                 foreach (string trait in sim.Traits.Split(',', ';', '\n').Select(t => t.Trim()).Where(t => t.Length > 0))
@@ -402,7 +428,7 @@ namespace SimsLegacy
                 Tuple.Create("Место рождения", sim.Birthplace), Tuple.Create("Образование", sim.Education), Tuple.Create("Биография", sim.Bio) };
             foreach (var field in fields.Where(f => !String.IsNullOrWhiteSpace(f.Item2)))
             {
-                var label = Ui.Label(field.Item1, 12, Theme.Muted, false, true);
+                var label = Ui.Label(Interface.T(field.Item1), 12, Theme.Muted, false, true);
                 label.Height = 19; row(label, 0);
                 var value = Ui.Label(field.Item2, 13, Theme.Ink);
                 value.AutoSize = true; value.MaximumSize = new Size(width, 0);
@@ -428,7 +454,7 @@ namespace SimsLegacy
 
         private void Navigate(string next)
         {
-            if (page == "studio" && (next == "tree" || next == "animals"))
+            if ((page == "studio" || page == "home") && (next == "tree" || next == "animals"))
                 foreach (Control control in alternative.Controls.Cast<Control>().ToArray()) control.Dispose();
             page = next; preview = false; RefreshTree(next == "tree" || next == "animals");
         }
@@ -507,14 +533,15 @@ namespace SimsLegacy
 
         private void Change(Action action, bool fit = false, string note = "Изменения сохранены")
         {
-            Remember(undoStack, Storage.Json(tree)); redoStack.Clear();
+            Remember(undoStack, LibraryStore.Snapshot(tree)); redoStack.Clear();
             action();
+            tree.Revision = null;
             dirty = true;
             if (Save()) status.Text = note;
             RefreshTree(fit);
         }
 
-        private static void Remember(List<string> history, string snapshot)
+        private static void Remember(List<byte[]> history, byte[] snapshot)
         {
             history.Add(snapshot);
             long total = history.Sum(s => (long)s.Length);
@@ -528,8 +555,8 @@ namespace SimsLegacy
             var previous = forward ? redoStack : undoStack;
             var next = forward ? undoStack : redoStack;
             if (previous.Count == 0) return;
-            Remember(next, Storage.Json(tree));
-            var restored = Storage.Parse<Dynasty>(previous[previous.Count - 1]);
+            Remember(next, LibraryStore.Snapshot(tree));
+            var restored = LibraryStore.Restore(previous[previous.Count - 1]);
             previous.RemoveAt(previous.Count - 1);
             library.Trees[library.Trees.IndexOf(tree)] = tree = restored;
             dirty = true;
@@ -539,11 +566,9 @@ namespace SimsLegacy
 
         private bool Save()
         {
-            string snapshot;
             try
             {
-                snapshot = Storage.Json(library);
-                Storage.Write(path, snapshot);
+                LibraryStore.Save(path, library);
                 dirty = false;
             }
             catch (Exception e)
@@ -552,7 +577,7 @@ namespace SimsLegacy
                 tips.SetToolTip(status, e.Message);
                 return false;
             }
-            TryDailyBackup(() => snapshot);
+            TryDailyBackup();
             return true;
         }
 

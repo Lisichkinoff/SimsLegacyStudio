@@ -65,7 +65,10 @@ namespace SimsLegacy
                         finally { dialog.Finish(DialogResult.OK); }
                         await shown;
                     }
+                    settings.Log.Observe(catalog, settings);
                     Fill(focus);
+                    try { SaveSettings(); }
+                    catch (Exception ex) { summary.Text = "История не сохранена. " + ex.Message; }
                     return;
                 }
                 catch (OperationCanceledException)
@@ -94,6 +97,7 @@ namespace SimsLegacy
                     dialog.Note(m.Relative + "\nКатегория и автор определены приблизительно. Их можно исправить вручную.", 58);
                     var author = dialog.Field("Автор", m.Author);
                     var category = dialog.Field("Категория", m.Category);
+                    var requires = dialog.Field("Обязательные файлы с расширением через точку с запятой", info.Requires);
                     var source = dialog.Field("Источник обновлений", info.Source);
                     dialog.Note("Введите MCCC, MC Woohoo или владельца и репозиторий GitHub в формате автор/проект. Оставьте поле пустым, чтобы отключить отслеживание.", 52);
                     var installed = dialog.Field("Установленная версия, например 1.2.0", info.Installed);
@@ -103,7 +107,7 @@ namespace SimsLegacy
                         if (id.Length > 0 && !ModOnline.ValidSource(id)) throw new InvalidDataException("Проверьте формат источника обновлений.");
                         string key = settings.Id(m);
                         var changed = new ModInfo { Author = author.Text.Trim(), Category = category.Text.Trim(),
-                            Installed = installed.Text.Trim(), Source = id, Checked = id == info.Source ? info.Checked : null,
+                            Requires = requires.Text.Trim(), Installed = installed.Text.Trim(), Source = id, Checked = id == info.Source ? info.Checked : null,
                             Latest = id == info.Source ? info.Latest : null };
                         ModInfo previous;
                         settings.Metadata.TryGetValue(key, out previous);
@@ -120,7 +124,7 @@ namespace SimsLegacy
                 }
             }
 
-            private static void CheckGame()
+            internal static void CheckGame()
             {
                 foreach (var name in new[] { "TS4_x64", "TS4_DX9_x64", "TS4", "TS4_Launcher_x64" })
                 {

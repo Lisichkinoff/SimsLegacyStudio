@@ -66,7 +66,7 @@ namespace SimsLegacy
 
         internal virtual Task<DialogResult> OpenAsync(Control owner)
         {
-            heading.Text = AccessibleName = Text;
+            heading.Text = AccessibleName = Interface.T(Text);
             var window = (MainWindow)owner.FindForm();
             back.Visible = !Busy;
             SaveButton.Visible = !Busy && workspace == null;
@@ -128,14 +128,14 @@ namespace SimsLegacy
 
         public void Note(string text, int height)
         {
-            var label = Ui.Label(text, 13, Theme.Muted);
+            var label = Ui.Label(Interface.T(text), 13, Theme.Muted);
             label.Height = height;
             Add(label, 8);
         }
 
         public void Caption(string text)
         {
-            var label = Ui.Label(text, 12, Theme.Ink, false, true);
+            var label = Ui.Label(Interface.T(text), 12, Theme.Ink, false, true);
             label.Height = 22;
             Add(label, 1);
         }

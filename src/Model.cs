@@ -98,6 +98,8 @@ namespace SimsLegacy
     public sealed class Dynasty
     {
         public string Id { get; set; }
+        internal string Revision;
+        public List<string> RecentPhotos { get; set; }
         public string Title { get; set; }
         public string About { get; set; }
         public string Author { get; set; }
@@ -165,7 +167,20 @@ namespace SimsLegacy
     public sealed class Library
     {
         public List<Dynasty> Trees { get; set; }
+        internal bool LegacySource;
+        public List<string> Revisions { get; set; }
+        internal Library Manifest(List<string> keys, List<Dynasty> trees = null)
+        {
+            var copy = (Library)MemberwiseClone();
+            copy.Revisions = keys;
+            copy.Trees = trees;
+            return copy;
+        }
         public string Active { get; set; }
+        public bool Lavender { get; set; }
+        public bool CompactMenu { get; set; }
+        public bool English { get; set; }
+        public int UiScale { get; set; }
         public bool DarkTheme { get; set; }
         public AutoImportSettings AutoImport { get; set; }
         public ScreenshotWatch Screenshots { get; set; }
@@ -196,9 +211,11 @@ namespace SimsLegacy
 
         public static Library ReadLibrary(string path)
         {
-            // JSON length is limited in UTF-16 code units. UTF-8 can use up to three bytes per unit.
-            if (new FileInfo(path).Length > 3L * Limit) throw new InvalidDataException("Файл библиотеки слишком большой.");
-            var library = Parse<Library>(File.ReadAllText(path));
+            return LibraryStore.Load(path, true);
+        }
+
+        internal static void ValidateLibrary(Library library)
+        {
             if (library == null || library.Trees == null) throw new InvalidDataException("В файле нет библиотеки династий.");
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var tree in library.Trees)
@@ -207,7 +224,6 @@ namespace SimsLegacy
                 if (String.IsNullOrWhiteSpace(tree.Id) || !ids.Add(tree.Id))
                     throw new InvalidDataException("В библиотеке найден неверный или повторяющийся идентификатор династии.");
             }
-            return library;
         }
 
         public static void Write(string path, string json)

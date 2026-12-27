@@ -23,6 +23,8 @@ namespace SimsLegacy
         internal string State { get { return Trashed ? "Корзина" : Testing ? "Тест" : Disabled ? "Отключён" : "Включён"; } }
         internal readonly List<SavePackage.Entry> Pictures = new List<SavePackage.Entry>();
         internal string Cover;
+        internal ulong[] Parts = new ulong[0];
+        internal string[] Modules = new string[0];
         internal int PictureCount { get { return Pictures.Count + (Cover == null ? 0 : 1); } }
         internal List<ModFile> Copies;
         internal readonly HashSet<ModFile> Conflicts = new HashSet<ModFile>();
@@ -155,6 +157,11 @@ namespace SimsLegacy
                     Key[] keys = null;
                     try { keys = catalog.Inspect(mod, hashes[mod.Length] > 1, previous, oldFiles); }
                     catch (Exception e) { mod.Warning = e.Message; }
+                    if (keys != null)
+                    {
+                        mod.Parts = keys.Where(k => k.Type == 0x034aeecb).Select(k => k.Instance).Distinct().ToArray();
+                        mod.Modules = keys.Where(k => k.Script != null).Select(k => k.Script).ToArray();
+                    }
                     if (keys != null && catalog.cachedKeys + keys.Length <= 1000000)
                     {
                         catalog.indices.Add(mod.PathOnDisk, keys);

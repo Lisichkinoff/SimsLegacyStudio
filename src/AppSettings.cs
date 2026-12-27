@@ -28,17 +28,16 @@ namespace SimsLegacy
             return settings == null ? null : library.Trees.FirstOrDefault(item => item.Id == settings.TreeId);
         }
 
-        private void ChangeTheme(bool dark)
-        {
-            library.DarkTheme = dark;
-            dirty = true;
-            ApplyLibraryTheme();
-            RefreshTree(false);
-        }
-
         private void ApplyLibraryTheme()
         {
-            Theme.Apply(this, library.DarkTheme);
+            Theme.Apply(this, library.DarkTheme, library.Lavender);
+            Interface.Apply(library);
+            title.Font = Theme.Display(32);
+            subtitle.Font = Theme.Font(14);
+            foreach (var b in rail.Controls.OfType<ActionButton>().Concat(masthead.Controls.OfType<ActionButton>()).Concat(board.Controls.OfType<ActionButton>()))
+                b.Font = Theme.Font(13, System.Drawing.FontStyle.Bold);
+            status.Text = Interface.T("Изменения сохраняются автоматически");
+            Invalidate(true);
             profileTitle.ForeColor = Theme.Ink;
             foreach (var menu in new[] { simContextMenu, importContextMenu, exportContextMenu })
                 if (menu != null)
@@ -52,9 +51,21 @@ namespace SimsLegacy
         {
             var settings = library.AutoImport;
             var target = AutoImportTarget(settings);
-            using (var dialog = new Dialog("Настройки", 710, 415) { NavigationPage = true })
+            using (var dialog = new Dialog("Настройки", 710, 690) { NavigationPage = true })
             {
                 var theme = dialog.Choice("Тема приложения", new object[] { "Светлая", "Тёмная" }, library.DarkTheme ? 1 : 0);
+                var palette = dialog.Toggle("Лавандовая палитра", library.Lavender);
+                var compact = dialog.Toggle("Компактное меню без подписей", library.CompactMenu);
+                var english = dialog.Toggle("English (beta)  ·  Русский, если выключено", library.English);
+                var scaleText = Ui.Label("", 13, Theme.Ink);
+                scaleText.Height = 23;
+                dialog.Add(scaleText, 2);
+                var scale = new TrackBar { Minimum = 9, Maximum = 11, TickFrequency = 1, LargeChange = 1,
+                    Value = (int)Math.Round(Interface.Scale * 10), AccessibleName = Interface.T("Масштаб интерфейса"), BackColor = Theme.White };
+                Action showScale = () => scaleText.Text = Interface.T("Масштаб интерфейса") + "   ·   " + scale.Value * 10 + "%";
+                scale.ValueChanged += (s, e) => showScale();
+                showScale();
+                dialog.Add(scale, 3);
                 var enabled = dialog.Toggle("Автоматически добавлять новых симов", target != null && settings.Enabled);
                 dialog.Note(target == null ? "При включении выберите сохранение The Sims 4, семью и династию." :
                     Path.GetFileName(settings.FilePath) + " · " + settings.HouseholdName + " → " + target.Title, 38);
@@ -66,7 +77,14 @@ namespace SimsLegacy
 
                 var result = await dialog.OpenAsync(this);
                 if (result != DialogResult.OK && result != DialogResult.Retry) return;
-                if (library.DarkTheme != (theme.SelectedIndex == 1)) ChangeTheme(theme.SelectedIndex == 1);
+                library.Lavender = palette.Checked;
+                library.CompactMenu = compact.Checked;
+                library.English = english.Checked;
+                library.UiScale = scale.Value * 10;
+                library.DarkTheme = theme.SelectedIndex == 1;
+                dirty = true;
+                ApplyLibraryTheme();
+                RefreshTree(false);
                 if (result == DialogResult.Retry || (enabled.Checked && target == null))
                 {
                     if (dirty) Save();
@@ -193,11 +211,12 @@ namespace SimsLegacy
                 int count = batch.NewSims.Count;
                 if (count > 0 && target == tree)
                 {
-                    Remember(undoStack, Storage.Json(tree));
+                    Remember(undoStack, LibraryStore.Snapshot(tree));
                     redoStack.Clear();
                 }
                 if (count > 0 || batch.Seen.Count != (settings.SeenGameIds == null ? 0 : settings.SeenGameIds.Count))
                 {
+                    target.Revision = null;
                     target.Sims.AddRange(batch.NewSims);
                     target.Links.AddRange(batch.NewLinks);
                     settings.SeenGameIds = batch.Seen.ToList();

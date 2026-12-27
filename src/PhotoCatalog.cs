@@ -51,7 +51,7 @@ namespace SimsLegacy
             var data = Photos.Import(path, 1600);
             if (data.Length > 5 * 1024 * 1024) throw new InvalidDataException("Слишком большой снимок.");
             var title = Path.GetFileNameWithoutExtension(path).Trim();
-            return new StudioPhoto { Title = title.Length == 0 ? "Снимок" : title, Data = data, Generation = generation };
+            return new StudioPhoto { Title = title.Length == 0 ? "Снимок" : title, Data = LibraryStore.Store(data), Generation = generation };
         }
     }
 
@@ -99,18 +99,19 @@ namespace SimsLegacy
         private void Add(Dynasty tree, StudioPhoto photo, string source)
         {
             StudioPhoto existing;
-            if (index.TryGetValue(photo.Data, out existing))
+            string key = LibraryStore.Identity(photo.Data);
+            if (index.TryGetValue(key, out existing))
             {
                 if (!tree.Gallery.Contains(existing))
                     existing.People = existing.People.Union(photo.People).ToList();
             }
             else
             {
-                index.Add(photo.Data, photo);
+                index.Add(key, photo);
                 Items.Add(photo);
                 Sources.Add(photo.Data, new List<string>());
             }
-            Sources[photo.Data].Add(source);
+            Sources[index[key].Data].Add(source);
         }
     }
 

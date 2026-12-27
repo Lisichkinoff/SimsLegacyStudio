@@ -18,7 +18,7 @@ namespace SimsLegacy
 
             private async void Internet()
             {
-                using (var dialog = new ModSearchPage(query.Input.Text))
+                using (var dialog = new ModSearchPage(query.Input.Text) { Favorite = Favorite })
                     await dialog.OpenAsync(this);
             }
 
@@ -89,6 +89,7 @@ namespace SimsLegacy
                             settings.Metadata[settings.Id(m)] = info;
                         }
                         refresh();
+                        settings.Log.Summarize(catalog, settings);
                         Fill();
                         try { SaveSettings(); }
                         catch (Exception e) { throw new InvalidDataException(e.Message); }

@@ -140,6 +140,23 @@ namespace SimsLegacy
             var grid = Descendants(activePage).OfType<DataGridView>().Single();
             StudioSmoke.Require(grid.RowCount == 7, "mod manager lists all files");
             Snapshot("mods");
+            var manager = (ModsPage)activePage;
+            manager.OpenTool("Профили модов…");
+            Descendants(activePage).OfType<TextBox>().Single().Text = "Семья";
+            ClickPage(activePage, "Сохранить текущий набор");
+            StudioSmoke.Require(ModSettings.Load(Path.Combine(folder, "mods.json")).Profiles.Single().Enabled.Count == 6, "profile saved through tools menu");
+            ClickPage(activePage, "Отмена");
+            manager.OpenTool("Проверить зависимости…");
+            StudioSmoke.Require(activePage.Text == "Зависимости", "dependency report");
+            ClickPage(activePage, "Закрыть");
+            ClickPage(activePage, "CC-галерея");
+            StudioSmoke.Require(Descendants(activePage).OfType<PictureBox>().Count() == 5, "CC gallery tiles");
+            Snapshot("cc");
+            ClickPage(activePage, "Назад");
+            grid.Rows[1].Selected = true;
+            ClickPage(activePage, "Группа · 2");
+            StudioSmoke.Require(activePage.Text == "Групповая операция", "multi-selection UI");
+            ClickPage(activePage, "Отмена");
             var filter = Descendants(activePage).OfType<AppChoice>().Single(a => a.AccessibleName == "Фильтр");
             filter.SelectedIndex = 4;
             ClientSize = new Size(1050, 620);
@@ -170,6 +187,12 @@ namespace SimsLegacy
             Snapshot("mod-search");
             ClickPage(activePage, "Назад");
             TestSearch();
+            manager.OpenTool("Избранное…");
+            var favoriteList = Descendants(activePage).OfType<AppList>().Single();
+            favoriteList.SelectedIndex = 0;
+            ClickPage(activePage, "Убрать из избранного");
+            StudioSmoke.Require(favoriteList.Items.Count == 0, "favorite removed from manager");
+            ClickPage(activePage, "Закрыть");
             ClickPage(activePage, "Обновления");
             ClickPage(activePage, "Закрыть");
             ClickPage(activePage, "Помощник 50/50");
@@ -232,6 +255,7 @@ namespace SimsLegacy
                 return new ModOnline.SearchBatch(ModOnline.Parse(3, term, data), true);
             }, url => opened = url))
             {
+                ((ModsPage)activePage).AttachFavorite(search);
                 search.OpenAsync(this);
                 ClickPage(search, "Найти");
                 WaitForCatalog(search);
@@ -243,6 +267,8 @@ namespace SimsLegacy
                 Application.DoEvents();
                 StudioSmoke.Require(activePage.Text == "Карточка мода" &&
                     Descendants(activePage).OfType<TextBox>().Any(c => c.Text == "A & B"), "open second page result in app");
+                ClickPage(activePage, "В избранное");
+                StudioSmoke.Require(ModSettings.Load(Path.Combine(Path.GetDirectoryName(path), "mods.json")).Favorites.Single().Title == "Hair 7", "favorite saved from search");
                 Snapshot("mod-detail");
                 StudioSmoke.Require(opened == null, "viewing a mod keeps the browser closed");
                 ClickPage(activePage, "Открыть на сайте");

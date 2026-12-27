@@ -7,7 +7,7 @@ namespace SimsLegacy
 {
     internal sealed class ModInfo
     {
-        public string Author, Category, Source, Installed, Latest, Checked;
+        public string Author, Category, Source, Installed, Latest, Checked, Requires;
         internal string Update
         {
             get
@@ -33,11 +33,31 @@ namespace SimsLegacy
         public string Root;
         public Dictionary<string, ModInfo> Metadata = new Dictionary<string, ModInfo>();
         public ModTrial Trial;
+        public List<ModProfile> Profiles = new List<ModProfile>();
+        public List<Bookmark> Favorites = new List<Bookmark>();
+        public Dictionary<string, ModLog> Logs = new Dictionary<string, ModLog>();
+
+        internal string LogKey { get { return Path.GetFullPath(Root).TrimEnd('\\').ToUpperInvariant(); } }
+
+        internal ModLog Log
+        {
+            get
+            {
+                string key = LogKey;
+                ModLog log;
+                if (!Logs.TryGetValue(key, out log)) Logs[key] = log = new ModLog();
+                return log;
+            }
+        }
 
         internal static ModSettings Load(string path)
         {
             var settings = File.Exists(path) ? Storage.Parse<ModSettings>(File.ReadAllText(path)) : new ModSettings();
-            if (settings == null || settings.Metadata == null) throw new InvalidDataException("Проверьте файл " + path);
+            if (settings == null || settings.Metadata == null || settings.Logs == null || settings.Favorites == null || settings.Profiles == null ||
+                settings.Profiles.Any(p => p == null || p.Enabled == null || String.IsNullOrWhiteSpace(p.Name)) ||
+                settings.Favorites.Any(f => f == null || String.IsNullOrWhiteSpace(f.Url)) ||
+                settings.Logs.Values.Any(l => l == null || l.History == null || l.Known == null || l.Reviewed == null))
+                throw new InvalidDataException("Проверьте файл " + path);
             if (String.IsNullOrEmpty(settings.Root)) settings.Root = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Electronic Arts", "The Sims 4", "Mods");
             return settings;
@@ -98,17 +118,12 @@ namespace SimsLegacy
             var plan = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var mod in selection)
             {
+                ModTools.CheckPath(catalog.Root, mod.PathOnDisk);
                 var file = new FileInfo(mod.PathOnDisk);
                 if (!file.Exists || file.Length != mod.Length || file.LastWriteTimeUtc.Ticks != mod.Modified ||
                     (file.Attributes & FileAttributes.ReparsePoint) != 0)
                     throw new IOException("Файл изменился. Обновите список.\n" + mod.Relative);
-                var dir = file.Directory;
-                while (dir != null && !String.Equals(dir.FullName.TrimEnd('\\'), catalog.Root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
-                {
-                    if ((dir.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("Папка стала ссылкой.");
-                    dir = dir.Parent;
-                }
-                if (dir == null || (mod.Testing && action != ModAction.Trial) ||
+                if ((mod.Testing && action != ModAction.Trial) ||
                     (action != ModAction.Trash && mod.Trashed) || (action == ModAction.Trial && mod.Disabled))
                     throw new InvalidDataException("Нельзя изменить этот файл.");
                 string suffix = action == ModAction.Toggle ? ModFile.Off : action == ModAction.Trash ? ModFile.Bin : ModFile.Test;
@@ -118,6 +133,11 @@ namespace SimsLegacy
                 plan.Add(file.FullName, target);
             }
 
+            Execute(plan, null);
+        }
+
+        internal static void Execute(Dictionary<string, string> plan, Action commit)
+        {
             var done = new Stack<KeyValuePair<string, string>>();
             try
             {
@@ -126,6 +146,7 @@ namespace SimsLegacy
                     File.Move(move.Key, move.Value);
                     done.Push(move);
                 }
+                if (commit != null) commit();
             }
             catch (Exception e)
             {

@@ -80,6 +80,7 @@ namespace SimsLegacy
         protected override void OnItemAdded(ToolStripItemEventArgs e)
         {
             base.OnItemAdded(e);
+            e.Item.Text = Interface.T(e.Item.Text);
             e.Item.Padding = new Padding(5, 5, 10, 5);
         }
     }
@@ -214,7 +215,7 @@ namespace SimsLegacy
         {
             e.Graphics.Clear(Parent == null ? Theme.Paper : Parent.BackColor);
             DrawMark(e.Graphics, new RectangleF(2, (Height - 18) / 2f, 18, 18), Checked, Enabled);
-            TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(27, 0, Width - 28, Height),
+            TextRenderer.DrawText(e.Graphics, Interface.T(Text), Font, new Rectangle(27, 0, Width - 28, Height),
                 Enabled ? Theme.Ink : Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             if (Focused && ShowFocusCues)
                 Theme.Border(e.Graphics, Theme.Green, new RectangleF(0, 1, Width - 1, Height - 3), 7);

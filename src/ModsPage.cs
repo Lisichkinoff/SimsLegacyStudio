@@ -10,7 +10,9 @@ namespace SimsLegacy
 {
     internal sealed partial class MainWindow
     {
-        private async void ShowMods()
+        private void ShowMods() { OpenMods(null); }
+
+        private async void OpenMods(Sim sim)
         {
             string file = Path.Combine(Path.GetDirectoryName(path), "mods.json");
             ModSettings settings;
@@ -20,7 +22,9 @@ namespace SimsLegacy
             {
                 var closed = page.OpenAsync(this);
                 if (Directory.Exists(settings.Root)) await page.Scan();
+                if (sim != null) page.SimParts(sim);
                 await closed;
+                if (this.page == "home") RefreshTree(false);
             }
         }
 
@@ -37,7 +41,7 @@ namespace SimsLegacy
             private readonly Label pictureText = Ui.Label("", 13, Theme.Muted);
             private readonly AppField query = new AppField("Поиск по имени, папке, категории или автору");
             private readonly AppChoice filter = new AppChoice("Фильтр", new[] { "Все моды", "Включённые", "Отключённые", "С превью",
-                "Дубликаты", "Конфликты", "Ошибки чтения", "Отслеживаемые", "Корзина" }, 0);
+                "Дубликаты", "Конфликты", "Ошибки чтения", "Отслеживаемые", "Корзина", "После патча" }, 0);
             private readonly AppChoice order = new AppChoice("Сортировка", new[] { "По имени", "По категории", "По автору", "По папке", "По размеру" }, 0);
             private readonly DataGridView table = new DataGridView();
             private readonly PictureBox image = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom, BackColor = Theme.Paper };
@@ -66,7 +70,7 @@ namespace SimsLegacy
                 online = Ui.Button("Найти моды", null, 154, 36, Internet, true);
                 updates = Ui.Button("Обновления", "import", 143, 36, Updates);
                 trial = Ui.Button("Помощник 50/50", null, 170, 36, Diagnose);
-                toggle = Ui.Button("Отключить", null, 124, 36, () => ChangeFile(ModAction.Toggle));
+                toggle = Ui.Button("Отключить", null, 124, 36, ToggleSelection);
                 trash = Ui.Button("В корзину", null, 130, 36, () => ChangeFile(ModAction.Trash));
                 edit = Ui.Button("Карточка", "edit", 128, 36, EditMod);
                 details = Ui.Button("Подробности", null, 136, 36, Details);
@@ -82,6 +86,7 @@ namespace SimsLegacy
                 find.SetBounds(0, 76, 56, 35);
                 panel.Controls.AddRange(new Control[] { location, choose, scan, online, updates, trial, query, find, filter, order,
                     table, image, caption, pictureText, prev, next, summary, issues, toggle, trash, edit, details });
+                SetupTools();
                 SetupTable();
                 panel.Resize += (s, e) => ArrangePanel();
                 query.Input.TextChanged += (s, e) => Fill();
@@ -114,6 +119,8 @@ namespace SimsLegacy
                 issues.Location = new Point(w - issues.Width, summary.Top);
                 details.Location = new Point(0, h - 36);
                 edit.Location = new Point(details.Right + 8, h - 36);
+                tools.Location = new Point(edit.Right + 8, h - 36);
+                gallery.Location = new Point(tools.Right + 8, h - 36);
                 trash.Location = new Point(w - trash.Width, h - 36);
                 toggle.Location = new Point(trash.Left - toggle.Width - 8, h - 36);
             }
@@ -123,14 +130,16 @@ namespace SimsLegacy
                 table.VirtualMode = true;
                 table.AllowUserToAddRows = table.AllowUserToDeleteRows = table.AllowUserToResizeRows = false;
                 table.ReadOnly = true;
-                table.RowHeadersVisible = table.MultiSelect = table.EnableHeadersVisualStyles = false;
+                table.RowHeadersVisible = table.EnableHeadersVisualStyles = false;
+                table.MultiSelect = true;
+                table.SelectionChanged += (s, e) => { if (!filling) SelectionControls(); };
                 table.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
                 table.BorderStyle = BorderStyle.None;
                 table.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
                 table.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
                 table.BackgroundColor = Theme.Paper;
                 table.GridColor = Theme.Line;
-                table.RowTemplate.Height = 36;
+                table.RowTemplate.Height = (int)(36 * Interface.Scale);
                 table.ColumnHeadersHeight = 34;
                 table.DefaultCellStyle = new DataGridViewCellStyle { BackColor = Theme.White, ForeColor = Theme.Ink,
                     SelectionBackColor = Theme.SoftGreen, SelectionForeColor = Theme.Green, Font = Theme.Font(13), Padding = new Padding(4, 0, 0, 0) };
@@ -139,13 +148,13 @@ namespace SimsLegacy
                 string[] titles = { "Файл", "Категория", "Автор", "Статус" };
                 int[] weights = { 35, 18, 19, 28 };
                 for (int i = 0; i < titles.Length; i++)
-                    table.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = titles[i], FillWeight = weights[i],
+                    table.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = Interface.T(titles[i]), FillWeight = weights[i],
                         AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, SortMode = DataGridViewColumnSortMode.NotSortable });
                 table.CellValueNeeded += (s, e) =>
                 {
                     if (e.RowIndex < 0 || e.RowIndex >= rows.Count) return;
                     var m = rows[e.RowIndex];
-                    e.Value = e.ColumnIndex == 0 ? m.Name : e.ColumnIndex == 1 ? m.Category : e.ColumnIndex == 2 ? m.Author : Status(m);
+                    e.Value = e.ColumnIndex == 0 ? m.Name : e.ColumnIndex == 1 ? Interface.T(m.Category) : e.ColumnIndex == 2 ? Interface.T(m.Author) : Status(m);
                 };
                 table.ColumnHeaderMouseClick += (s, e) => { if (e.ColumnIndex >= 0 && e.ColumnIndex <= 2) order.SelectedIndex = e.ColumnIndex; };
                 table.CurrentCellChanged += (s, e) => { if (!filling) Selection(); };
@@ -155,7 +164,7 @@ namespace SimsLegacy
             private string Status(ModFile m)
             {
                 if (m.Trashed) return m.State;
-                var status = new List<string> { m.State };
+                var status = new List<string> { Interface.T(m.State) };
                 if (m.Warning != null) status.Add("Ошибка");
                 if (m.Copies != null) status.Add("Дубль");
                 if (m.Conflicts.Count > 0) status.Add("Конфликт?");
@@ -175,6 +184,7 @@ namespace SimsLegacy
                     case 4: return m.Copies != null;
                     case 5: return m.Conflicts.Count > 0;
                     case 6: return m.Warning != null;
+                    case 9: return settings.Log.Pending(m);
                     case 7: return !String.IsNullOrEmpty(settings.Get(m).Source);
                     default: return true;
                 }
@@ -193,11 +203,13 @@ namespace SimsLegacy
                 rows = items.OrderByDescending(m => order.SelectedIndex == 4 ? m.Length : 0)
                     .ThenBy(m => order.SelectedIndex == 1 ? m.Category : order.SelectedIndex == 2 ? m.Author :
                         order.SelectedIndex == 3 ? m.Relative : "").ThenBy(m => m.Name).ToList();
+                table.ClearSelection();
                 table.RowCount = rows.Count;
                 if (rows.Count > 0)
                 {
                     int row = Math.Max(0, rows.FindIndex(m => m.Relative == focus));
                     table.CurrentCell = table[0, row];
+                    table.Rows[row].Selected = true;
                 }
                 table.Invalidate();
                 location.Text = settings.Root;
@@ -219,13 +231,10 @@ namespace SimsLegacy
             private void Selection()
             {
                 var m = Selected;
-                toggle.Enabled = m != null && !m.Trashed && !InTrial;
-                toggle.Text = m != null && m.Disabled ? "Включить" : "Отключить";
-                trash.Enabled = m != null && !InTrial;
                 trash.Text = m != null && m.Trashed ? "Восстановить" : "В корзину";
                 trash.ForeColor = m != null && m.Trashed ? Theme.Green : Theme.Danger;
-                edit.Enabled = m != null && !m.Trashed;
                 details.Enabled = m != null;
+                SelectionControls();
                 ShowImage(0);
             }
 
@@ -282,6 +291,7 @@ namespace SimsLegacy
 
             protected override void Dispose(bool disposing)
             {
+                if (disposing && toolsMenu != null) toolsMenu.Dispose();
                 if (disposing && image.Image != null) { image.Image.Dispose(); image.Image = null; }
                 base.Dispose(disposing);
             }

@@ -73,10 +73,10 @@ namespace SimsLegacy
         private void LayoutPage()
         {
             if (activePage == null) return;
-            bool wide = ClientSize.Width - 265 < activePage.PageWidth;
+            bool wide = ClientSize.Width - RailEnd - 19 < activePage.PageWidth;
             rail.Visible = !wide;
             rail.Enabled = activePage.NavigationPage;
-            int left = wide ? 19 : 246;
+            int left = wide ? 19 : RailEnd;
             int top = CaptionHeight + 12;
             activePage.SetBounds(left, top, Math.Max(1, ClientSize.Width - left - 19), Math.Max(1, ClientSize.Height - top - 15));
             activePage.LayoutPage();

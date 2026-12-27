@@ -45,6 +45,7 @@ namespace SimsLegacy
                     string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SimsLegacyStudio");
                     Directory.CreateDirectory(directory);
                     string path = Path.Combine(directory, "library.json");
+                    LibraryStore.Configure(path);
                     bool loadedFromDisk;
                     var library = Load(path, out loadedFromDisk);
                     if (library.Trees.Count == 0) library.Trees.Add(Dynasty.Example());
@@ -99,14 +100,14 @@ namespace SimsLegacy
             foreach (var copy in copies)
             {
                 Library recovered;
-                try { recovered = Storage.ReadLibrary(copy.Path); }
+                try { recovered = LibraryStore.Load(copy.Path, false); }
                 catch (Exception) { continue; }
                 if (recovered.Trees.Count == 0) continue;
                 if (AppNotice.Show(problem + " Восстановить библиотеку из последней доступной копии?\n\n" + copy,
                     "Sims Legacy Studio", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) break;
                 try
                 {
-                    Storage.Write(path, Storage.Json(recovered));
+                    LibraryStore.Save(path, recovered);
                     return recovered;
                 }
                 catch (Exception ex)

@@ -17,10 +17,11 @@ namespace SimsLegacy
         {
             var previous = target.Gallery;
             bool wasDirty = dirty;
-            string snapshot = null;
+            byte[] snapshot = null;
             try
             {
-                if (target == tree) snapshot = Storage.Json(target);
+                if (target == tree) snapshot = LibraryStore.Snapshot(target);
+                target.Revision = null;
                 target.Gallery = gallery;
                 dirty = true;
                 if (!Save()) throw new IOException(tips.GetToolTip(status));
@@ -122,16 +123,13 @@ namespace SimsLegacy
             int skipped = 0;
             if (!await StudioWork("Добавляем фотографии…", () =>
             {
-                var known = new HashSet<string>(new PhotoCatalog(target).Items.Select(p => p.Data));
-                long size = 0;
+                var known = new HashSet<string>(new PhotoCatalog(target).Items.Select(p => LibraryStore.Identity(p.Data)));
                 foreach (var file in paths)
                 {
                     StudioPhoto photo;
                     try { photo = StudioPhoto.Import(file, number); }
                     catch (Exception ex) { errors.Add(Path.GetFileName(file) + " · " + ex.Message); continue; }
-                    if (!known.Add(photo.Data)) { skipped++; continue; }
-                    size += photo.Data.Length;
-                    if (size > Storage.Limit) throw new InvalidDataException("Снимки превышают лимит библиотеки 120 МБ. Выберите меньше файлов.");
+                    if (!known.Add(LibraryStore.Identity(photo.Data))) { skipped++; continue; }
                     newPhotos.Add(photo);
                 }
             })) return;
@@ -231,8 +229,8 @@ namespace SimsLegacy
                     }
                 });
                 if (processed.Count == 0 || !CanApplyAutoImport() || dirty || watch != library.Screenshots || !library.Trees.Contains(target)) return;
-                var known = new HashSet<string>(new PhotoCatalog(target).Items.Select(p => p.Data));
-                var added = batch.Where(p => known.Add(p.Data)).ToList();
+                var known = new HashSet<string>(new PhotoCatalog(target).Items.Select(p => LibraryStore.Identity(p.Data)));
+                var added = batch.Where(p => known.Add(LibraryStore.Identity(p.Data))).ToList();
                 string message = target.Title + " · новых снимков " + added.Count + " · дублей " + (batch.Count - added.Count);
                 if (failed.Count > 0) message += " · ошибка чтения " + failed[0];
                 var oldSeen = watch.Seen;

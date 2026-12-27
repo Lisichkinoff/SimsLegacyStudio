@@ -51,7 +51,7 @@ namespace SimsLegacy
                 copy.Sims[2].Name = "Эмма Рид";
                 Require(copy.Gallery.Single().Names(copy) == "Эмма Рид", "renamed character");
                 copy.Sims[2].Name = first.Title;
-                var folder = Directory.CreateDirectory(Guid.NewGuid().ToString("N")).FullName;
+                var folder = Directory.CreateDirectory("run-" + Guid.NewGuid().ToString("N").Substring(0, 8)).FullName;
                 File.WriteAllBytes(Path.Combine(folder, "1.jpg"), Convert.FromBase64String(photos[0].Data));
                 File.WriteAllBytes(Path.Combine(folder, "2.jpg"), Convert.FromBase64String(photos[0].Data));
                 Require(ScreenshotWatch.Duplicates(folder).Count() == 1, "identical files with different names");
@@ -62,6 +62,7 @@ namespace SimsLegacy
                 using (var window = new MainWindow(library, path, false))
                 {
                     window.TestStudio(folder, photos[1].Data, old);
+                    window.TestExpansion(folder);
                     // Keep the WinForms synchronization context between asynchronous UI actions.
                     using (var context = new ApplicationContext())
                     {
@@ -143,8 +144,17 @@ namespace SimsLegacy
                 host.CreateControl();
                 Visible = true;
                 Application.DoEvents();
-                Navigate("tree");
+                Navigate("home");
+                Snapshot("home");
+                ClientSize = new Size(1050, 620);
+                Snapshot("home-small");
+                ClickPage(alternative, "Продолжить");
+                StudioSmoke.Require(page == "tree", "dashboard opens active tree");
                 TestMods(folder);
+                ClickPage(rail, "Главная");
+                status.Text = "Изменения сохраняются автоматически";
+                Snapshot("overview");
+                ClickPage(rail, "Семейное древо");
                 ClickPage(rail, "Настройки");
                 StudioSmoke.Require(activePage.Parent == this && activePage.Text == "Настройки" && !workspace.Visible && !CanApplyAutoImport(), "settings in main window");
                 Snapshot("settings");
@@ -169,6 +179,19 @@ namespace SimsLegacy
                 Descendants(activePage).OfType<AppChoice>().Single().SelectedIndex = 1;
                 ClickPage(activePage, "Сохранить");
                 StudioSmoke.Require(Theme.Dark && activePage == null, "theme applied");
+                ClickPage(rail, "Главная");
+                ClickPage(rail, "Настройки");
+                foreach (var check in Descendants(activePage).OfType<AppCheckBox>().Take(3)) check.Checked = true;
+                Descendants(activePage).OfType<TrackBar>().Single().Value = 11;
+                ClickPage(activePage, "Сохранить");
+                Snapshot("custom-home");
+                StudioSmoke.Require(library.English && library.Lavender && library.CompactMenu && library.UiScale == 110 &&
+                    rail.Width < 100 && title.Text.StartsWith("Welcome"), "custom dashboard and language");
+                rail.Controls.OfType<ActionButton>().Single(b => b.AccessibleName == "Настройки").PerformClick();
+                foreach (var check in Descendants(activePage).OfType<AppCheckBox>().Take(3)) check.Checked = false;
+                Descendants(activePage).OfType<TrackBar>().Single().Value = 10;
+                ClickPage(activePage, "Сохранить");
+                ClickPage(rail, "Семейное древо");
                 ClickPage(rail, "Справка");
                 ClientSize = new Size(1050, 620);
                 Snapshot("help");

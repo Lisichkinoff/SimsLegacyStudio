@@ -13,7 +13,8 @@ namespace SimsLegacy
         private void RefreshAlternative()
         {
             foreach (Control control in alternative.Controls.Cast<Control>().ToArray()) control.Dispose();
-            if (page == "sims") SimDirectory();
+            if (page == "home") HomePage();
+            else if (page == "sims") SimDirectory();
             else if (page == "chronicle") ChroniclePage();
             else if (page == "studio") StudioPage();
             else DynastyDirectory();
@@ -156,7 +157,8 @@ namespace SimsLegacy
                 UpdateAutoImportTimer();
             }
             foreach (var other in library.Trees)
-                foreach (var sim in other.Sims.Where(s => s.LinkedTree == entry.Id)) sim.LinkedTree = null;
+                foreach (var sim in other.Sims.Where(s => s.LinkedTree == entry.Id))
+                { sim.LinkedTree = null; other.Revision = null; }
             if (library.Trees.Count == 0) library.Trees.Add(new Dynasty());
             if (tree == entry)
             {
@@ -175,10 +177,7 @@ namespace SimsLegacy
                 if (await picker.OpenAsync(this) != DialogResult.OK) return;
                 try
                 {
-                    if (new FileInfo(picker.FileName).Length > 120 * 1024 * 1024) throw new InvalidDataException("Размер проекта превышает 120 МБ.");
-                    string data = File.ReadAllText(picker.FileName);
-                    var treeCopy = Storage.Parse<Dynasty>(data);
-                    Storage.Validate(treeCopy);
+                    var treeCopy = LibraryStore.ReadProject(picker.FileName);
                     if (library.Trees.Any(t => t.Id == treeCopy.Id))
                     {
                         treeCopy.Title += " (копия)";
@@ -203,7 +202,7 @@ namespace SimsLegacy
             using (var picker = new FilePicker(true) { Filter = "Династия Sims Legacy|*.simslegacy", FileName = SafeName(entry.Title),
                 DefaultExt = "simslegacy", AddExtension = true, Title = "Сохранить файл проекта" })
                 if (await picker.OpenAsync(this) == DialogResult.OK)
-                    try { Storage.Write(picker.FileName, Storage.Json(entry.ForExport())); status.Text = "Файл проекта сохранён"; }
+                    try { LibraryStore.Export(picker.FileName, library, entry); status.Text = "Файл проекта сохранён"; }
                     catch (Exception ex) { AppNotice.Show(this, "Не удалось сохранить проект. " + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
 
@@ -420,7 +419,11 @@ namespace SimsLegacy
                 dialog.Note("В фотостудии подключите папку скриншотов через «Автоимпорт». Щёлкните по снимку для отметки персонажа. Флажки задают порядок кадров в коллаже, комиксе и альбоме. «Семейная книга PDF» собирает всю династию.", 110);
                 dialog.Caption("Обмен династиями");
                 dialog.Note("Экспортируйте дерево как PNG или сохраните файл .simslegacy вместе с портретами и биографиями. Файлы других игроков открываются в разделе «Мои династии».", 62);
+                dialog.Caption("Главная страница и сохранения");
+                dialog.Note("На главной странице откройте «Проверить древо» для поиска ошибок в активной династии. В «Слотах игры» можно скопировать одно или все сохранения и вернуть выбранный слот. Перед восстановлением закройте игру.", 91);
                 dialog.Caption("Моды для The Sims 4");
+                dialog.Note("Выделяйте строки с Ctrl или Shift. Нажмите «Группа», чтобы включить или отключить их. В «Инструментах» доступны профили, избранное, история, копии Mods, организация папок, проверка после патча, зависимости и разбор LastException.", 93);
+                dialog.Note("В «CC-галерее» можно выбрать категорию вещей. Для поиска по симу из игры откройте его карточку → «CC из сохранения» и выберите нужный слот. Знак (?) означает, что одна деталь есть в нескольких пакетах.", 81);
                 dialog.Note("Укажите папку Mods. В списке «Все моды» выберите дубликаты, возможные конфликты или корзину. «Подробности» покажут совпавшие файлы. В карточке можно уточнить автора, категорию и источник обновлений.", 88);
                 dialog.Note("Закройте игру перед отключением и восстановлением файлов. Помощник 50/50 временно меняет набор модов. Проверяйте на копии сохранения и выходите без сохранения. Чтобы вернуть всё, нажмите «Продолжить тест» и выберите завершение.", 100);
                 dialog.Note("В разделе «Моды → Найти моды» выберите тему или введите запрос, например «карьеры». Откройте карточку для просмотра описания и превью. Нажмите «Ещё моды» или стрелку вправо на последней странице, чтобы загрузить следующие результаты.", 90);

@@ -32,6 +32,7 @@ namespace SimsLegacy
         private int page;
         private readonly Func<int, string, int, CancellationToken, ModOnline.SearchBatch> lookup;
         private readonly Action<string> browse;
+        internal Func<ModOnline.Hit, bool, bool> Favorite;
 
         internal ModSearchPage(string text, Func<int, string, int, CancellationToken, ModOnline.SearchBatch> provider = null,
             Action<string> openUrl = null)
@@ -283,6 +284,16 @@ namespace SimsLegacy
                     try { browse(hit.Url); }
                     catch (Exception ex) { AppNotice.Show(detail, ex.Message, "Не удалось открыть сайт"); }
                 }, true);
+                ActionButton star = null;
+                if (Favorite != null)
+                {
+                    star = Ui.Button(Favorite(hit, false) ? "Убрать из избранного" : "В избранное", "heart", 203, 38, () =>
+                    {
+                        try { star.Text = Favorite(hit, true) ? "Убрать из избранного" : "В избранное"; }
+                        catch (Exception ex) { AppNotice.Show(detail, ex.Message); }
+                    });
+                    block.Controls.Add(star);
+                }
                 var address = new TextBox { Text = hit.Url, ReadOnly = true, BorderStyle = BorderStyle.None,
                     BackColor = Theme.White, ForeColor = Theme.Muted, Font = Theme.Font(13), AccessibleName = "Ссылка на мод" };
                 block.Controls.AddRange(new Control[] { preview, title, author, category, body, open, address });
@@ -294,8 +305,9 @@ namespace SimsLegacy
                     author.SetBounds(left, 69, w - left, 37);
                     category.SetBounds(left, 109, w - left, 30);
                     body.SetBounds(left, 150, w - left, h - 208);
-                    address.SetBounds(1, h - 28, w - open.Width - 19, 28);
+                    address.SetBounds(1, h - 28, w - open.Width - (star == null ? 19 : 224), 28);
                     open.Location = new Point(w - open.Width, h - 38);
+                    if (star != null) star.Location = new Point(open.Left - 211, open.Top);
                 };
                 detail.SetWorkspace(block);
                 var closed = detail.OpenAsync(this);

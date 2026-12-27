@@ -11,15 +11,15 @@ namespace SimsLegacy
     {
         private DateTime? dailyBackupDate;
         private string dailyBackupError;
-        private const string BackupFilter = "Резервная копия Sims Legacy|*.simslegacy-backup|Библиотека JSON|*.json";
+        private const string BackupFilter = "Резервная копия Sims Legacy|*.simslegacy-backup";
 
-        private void TryDailyBackup(Func<string> snapshot)
+        private void TryDailyBackup()
         {
             var now = DateTime.Now;
             if (dailyBackupDate == now.Date) return;
             try
             {
-                backups.CreateDaily(now, snapshot);
+                backups.CreateDaily(now, library);
                 dailyBackupDate = now.Date;
                 if (dailyBackupError != null && tips.GetToolTip(status) == dailyBackupError) tips.SetToolTip(status, null);
                 dailyBackupError = null;
@@ -35,7 +35,7 @@ namespace SimsLegacy
         {
             try
             {
-                backups.Create(kind, Storage.Json(library));
+                backups.Create(kind, library);
                 return true;
             }
             catch (Exception ex)
@@ -81,7 +81,7 @@ namespace SimsLegacy
                 {
                     try
                     {
-                        backups.Create("manual", Storage.Json(library));
+                        backups.Create("manual", library);
                         status.Text = "Резервная копия создана";
                         refresh();
                     }
@@ -93,12 +93,13 @@ namespace SimsLegacy
                 files.Controls.Add(Ui.Button("Сохранить копию в файл…", "export", 215, 35, () => ExportLibraryBackup(dialog)));
                 files.Controls.Add(Ui.Button("Восстановить из файла…", "folder", 212, 35, async () =>
                 {
-                    using (var picker = new FilePicker() { Title = "Выбрать резервную копию", Filter = BackupFilter })
+                    using (var picker = new FilePicker() { Title = "Выбрать резервную копию", Filter = BackupFilter + "|Библиотека JSON|*.json;*.pre-1.10" })
                         if (await picker.OpenAsync(dialog) == DialogResult.OK && await RestoreLibrary(dialog, picker.FileName, Path.GetFileName(picker.FileName)))
                             dialog.Finish(DialogResult.OK);
                 }));
                 dialog.Add(files, 5);
                 dialog.Add(Ui.Button("Удалённые карточки…", "people", 200, 35, () => ShowDeletedCards(dialog)));
+                dialog.Add(Ui.Button("Сохранения игры…", "gem", 200, 35, async () => await GameCopies(dialog, null)));
                 refresh();
                 await dialog.OpenAsync(this);
             }
@@ -115,7 +116,7 @@ namespace SimsLegacy
                 {
                     if (String.Equals(Path.GetFullPath(picker.FileName), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Выберите имя, отличное от файла открытой библиотеки.");
-                    Storage.Write(picker.FileName, Storage.Json(library));
+                    LibraryStore.Export(picker.FileName, library);
                     status.Text = "Файл резервной копии сохранён";
                 }
                 catch (Exception ex) { AppNotice.Show(owner, "Не удалось сохранить резервную копию. " + ex.Message); }
@@ -126,16 +127,14 @@ namespace SimsLegacy
         {
             if (importing) return false;
             Library restored;
-            string snapshot;
             try
             {
-                restored = Storage.ReadLibrary(file);
+                restored = LibraryStore.Load(file, false);
                 if (restored.Trees.Count == 0) throw new InvalidDataException("В копии нет ни одной династии.");
                 if (await AppNotice.Present(owner, "Восстановить всю библиотеку из выбранной копии? Текущая библиотека будет сохранена отдельно.\n\n" + label,
                     "Восстановление библиотеки", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return false;
-                backups.Create("restore", Storage.Json(library));
-                snapshot = Storage.Json(restored);
-                Storage.Write(path, snapshot);
+                backups.Create("restore", library);
+                LibraryStore.Save(path, restored);
             }
             catch (Exception ex)
             {
@@ -150,7 +149,7 @@ namespace SimsLegacy
             autoImportWarning = false; lastSaveStamp = null;
             ApplyLibraryTheme();
             RefreshTree(true);
-            TryDailyBackup(() => snapshot);
+            TryDailyBackup();
             UpdateAutoImportTimer();
             status.Text = "Библиотека восстановлена";
             return true;
@@ -182,6 +181,7 @@ namespace SimsLegacy
                     else
                     {
                         restoredLinks = CardTrash.Restore(item.Tree, item.Deleted);
+                        item.Tree.Revision = null;
                         dirty = true;
                         if (Save()) status.Text = "Карточка восстановлена";
                         RefreshTree(false);
